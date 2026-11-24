@@ -37,7 +37,15 @@ is the master; other apps are brought in line with it later.
 
 ## Next
 
-- [ ] Review and publish **`wiltech-labs-core` 1.1.3** (drafted 2026-11-21, not committed): text
+- [ ] Review and publish **`wiltech-labs-core` 1.1.4** (drafted 2026-11-24, not committed): Nepali
+      day and month names built into `format_date` (CLDR's, Gregorian), beside the Greek, and
+      `add_date_names(language, short_days, days, short_months, months)` for any other language,
+      so an app adding a language needs no library release for its dates. For Crewly's employee
+      screens in Nepali (build plan 2.6): until it is out, Crewly's Nepali sentences show English
+      day and month names ("सोम" once it is). 1 test.
+
+- [x] **`wiltech-labs-core` 1.1.3** published (2026-11-24). Crewly requires
+      `wiltech-labs-core[sqlite,webpush]>=1.1.3` and its three `TEMPORARY` copies are deleted. Text
       in the reader's language (`wiltech_labs_core.i18n`). Catalogues of English sentence →
       translation per language tag (`add_translations`); `t()` renders in the request's language,
       `Text` keeps a sentence and its values to render later (a notification, in the recipient's

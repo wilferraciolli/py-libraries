@@ -16,7 +16,7 @@ names (`{day:%a %d %b}`) are the language's own.
 """
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
@@ -89,7 +89,8 @@ def translate(sentence: str, language: Optional[str] = None) -> str:
 
 
 # Day and month names by primary subtag; English is strftime's own (the C locale's). Months are in
-# the form a date uses ("2 Νοεμβρίου 2026", the genitive).
+# the form a date uses ("2 Νοεμβρίου 2026", the genitive). Nepali's are CLDR's, for the Gregorian
+# calendar (its short month names are the long ones). `add_date_names` adds another language's.
 _NAMES: dict[str, dict[str, tuple[str, ...]]] = {
     "el": {
         "a": ("Δευ", "Τρι", "Τετ", "Πέμ", "Παρ", "Σάβ", "Κυρ"),
@@ -98,7 +99,26 @@ _NAMES: dict[str, dict[str, tuple[str, ...]]] = {
         "B": ("Ιανουαρίου", "Φεβρουαρίου", "Μαρτίου", "Απριλίου", "Μαΐου", "Ιουνίου", "Ιουλίου",
               "Αυγούστου", "Σεπτεμβρίου", "Οκτωβρίου", "Νοεμβρίου", "Δεκεμβρίου"),
     },
+    "ne": {
+        "a": ("सोम", "मङ्गल", "बुध", "बिहि", "शुक्र", "शनि", "आइत"),
+        "A": ("सोमबार", "मङ्गलबार", "बुधबार", "बिहिबार", "शुक्रबार", "शनिबार", "आइतबार"),
+        "b": ("जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर",
+              "अक्टोबर", "नोभेम्बर", "डिसेम्बर"),
+        "B": ("जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर",
+              "अक्टोबर", "नोभेम्बर", "डिसेम्बर"),
+    },
 }
+
+
+def add_date_names(language: str, short_days: Sequence[str], days: Sequence[str], short_months: Sequence[str],
+                   months: Sequence[str]) -> None:
+    """`format_date`'s `%a %A %b %B` for `language` (its primary subtag: `ne-NP` names `ne`): the
+    days from Monday, the months from January, in the form a date uses. Replaces any it had."""
+    if len(short_days) != 7 or len(days) != 7 or len(short_months) != 12 or len(months) != 12:
+        raise ValueError("give 7 days and 12 months, short and long")
+    _NAMES[language.split("-")[0].lower()] = {
+        "a": tuple(short_days), "A": tuple(days), "b": tuple(short_months), "B": tuple(months),
+    }
 _DIRECTIVE = re.compile(r"%(-?[A-Za-z%])")
 
 

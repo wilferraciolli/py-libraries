@@ -156,6 +156,22 @@ def test_dates_have_the_languages_day_and_month_names():
     assert t("Back on {day:%a %-d %b}", day=monday) == "Back on Mon 2 Nov"
 
 
+def test_nepali_names_are_built_in_and_other_languages_can_add_theirs():
+    from wiltech_labs_core import add_date_names, format_date
+
+    monday = date(2026, 11, 2)
+    assert format_date(monday, "%a %-d %b", "ne-NP") == "सोम 2 नोभेम्बर"
+    assert format_date(monday, "%A", "ne") == "सोमबार"
+    with pytest.raises(ValueError):
+        add_date_names("tl-PH", ["Lun"], [], [], [])
+    add_date_names("tl-PH", ["Lun", "Mar", "Miy", "Huw", "Biy", "Sab", "Lin"],
+                   ["Lunes", "Martes", "Miyerkules", "Huwebes", "Biyernes", "Sabado", "Linggo"],
+                   ["Ene", "Peb", "Mar", "Abr", "May", "Hun", "Hul", "Ago", "Set", "Okt", "Nob", "Dis"],
+                   ["Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo", "Hulyo", "Agosto", "Setyembre",
+                    "Oktubre", "Nobyembre", "Disyembre"])
+    assert format_date(monday, "%A %-d %B", "tl-PH") == "Lunes 2 Nobyembre"
+
+
 def test_a_translated_field_shows_a_built_in_value_in_the_readers_language():
     from wiltech_labs_core import Translated
 
