@@ -1,7 +1,7 @@
 [project]
 name = "wiltech-labs-core"
-version = "1.1.2"
-description = "Runtime plumbing for Wiltech FastAPI apps: config from Worker env or .env, a portable Database (SQLite, Cloudflare D1 binding, D1 over HTTP), files, email, errors, CORS and health."
+version = "1.1.3"
+description = "Runtime plumbing for Wiltech FastAPI apps: config from Worker env or .env, a portable Database (SQLite, Cloudflare D1 binding, D1 over HTTP), files, email, Web Push, text in the request's language, errors, CORS and health."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13"
@@ -20,6 +20,9 @@ dependencies = [
 [project.optional-dependencies]
 # Local uvicorn/Docker only. A Cloudflare Worker uses D1 and must not need it.
 sqlite = ["aiosqlite>=0.20"]
+# Web Push: encrypting and signing need `cryptography`, which Pyodide ships, so it still runs in a
+# Worker. Imported only when a push is sent.
+webpush = ["cryptography>=42"]
 
 [project.urls]
 Homepage = "https://github.com/wilferraciolli/py-libraries/tree/main/packages/core"
@@ -29,6 +32,7 @@ Conventions = "https://github.com/wilferraciolli/py-libraries/blob/main/docs/PYT
 [dependency-groups]
 dev = [
     "aiosqlite",
+    "cryptography",
     "pytest",
     "pytest-asyncio",
 ]

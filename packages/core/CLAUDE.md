@@ -21,7 +21,9 @@ rename it when it switches.
 ## Rules
 
 - Keep it loadable in a Cloudflare Python Worker: `aiosqlite` only behind the `sqlite`
-  extra and imported lazily; no native dependencies.
+  extra and imported lazily; no native dependencies. The one exception is `cryptography`,
+  behind the `webpush` extra and imported only when a push is encrypted or signed: Pyodide
+  ships it, so a Worker can load it.
 - `batch()` is the only multi-statement write. D1 has no interactive transactions, so don't
   add a `transaction()` context manager.
 - D1 allows at most 100 bound parameters per statement. Helpers that build `IN (...)` lists

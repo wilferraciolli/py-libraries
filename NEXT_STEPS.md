@@ -37,17 +37,41 @@ is the master; other apps are brought in line with it later.
 
 ## Next
 
-- [ ] Review and publish **`wiltech-labs-core` 1.1.2** (2026-11-20, not committed): email.
+- [ ] Review and publish **`wiltech-labs-core` 1.1.3** (drafted 2026-11-21, not committed): text
+      in the reader's language (`wiltech_labs_core.i18n`). Catalogues of English sentence →
+      translation per language tag (`add_translations`); `t()` renders in the request's language,
+      `Text` keeps a sentence and its values to render later (a notification, in the recipient's
+      language), `N_()` marks a constant, `labels()` translates a fixed mapping when read;
+      `register_translations(app)` adds `LanguageMiddleware` (pure ASGI: `Accept-Language` →
+      `current_language()`, answered with `Content-Language`) and a 422 handler giving Pydantic's
+      messages in that language (Greek built in, by error type); `format_date` (the language's
+      day and month names, also in a `t()` field such as `{day:%a %d %b}`) and `Translated` (a
+      response field showing a built-in English value translated). 15 tests. Also Excel workbooks
+      (`wiltech_labs_core.spreadsheets`: `xlsx_bytes`, `Sheet`; zipfile and XML only, checked with
+      openpyxl), for Crewly's exports (build plan 2.10; `TEMPORARY` copy in
+      `crewly-api/src/core/spreadsheets/`). 3 tests. Also Web Push (`wiltech_labs_core.webpush`,
+      added 2026-11-24 behind a new `webpush` extra, `cryptography`, imported lazily):
+      `get_push_sender` from `PUSH_MODE` (`log` by default, or `webpush` with `VAPID_PUBLIC_KEY`,
+      `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), `WebPushSender` (RFC 8291 `aes128gcm` encryption, RFC
+      8292 VAPID ES256, one POST per device; 404/410 is `PushResult.GONE`), `is_push_service`
+      (Chrome, Firefox, Safari and Edge only), `generate_vapid_keys`, `PushSubscription.check()`,
+      and test helpers (`MemoryPushSender`, `new_browser_keys`, `read_vapid_authorization`). The
+      encryption matches RFC 8291 Appendix A byte for byte. 13 tests. For Crewly's push notifications (build plan
+      2.5; `TEMPORARY` copy in `crewly-api/src/core/webpush/`). Needed by Crewly's Greek
+      API text (build plan 2.9), which keeps a `TEMPORARY` copy in `crewly-api/src/core/i18n/`
+      until this is on PyPI.
+
+- [x] **`wiltech-labs-core` 1.1.2** published (2026-11-21): email.
       `EmailMessage`, the `EmailSender` protocol, `get_email_sender(connection)` choosing from
       `EMAIL_MODE` (`log`, the default, or `resend`: `RESEND_API_KEY`, `EMAIL_FROM`,
       `EMAIL_FROM_NAME`), `ResendEmailSender` (one HTTPS call, so it works in a Worker; an
       `idempotency_key` makes retries safe; a refusal or timeout is `UpstreamError`),
-      `LoggingEmailSender` and `MemoryEmailSender` (tests). Crewly's email notifications keep a
-      `TEMPORARY` copy in `crewly-api/src/core/email/` until it's on PyPI; Insurly's
-      `notifications/email_sender.py` can move onto it after. Also `insert_statements(table,
+      `LoggingEmailSender` and `MemoryEmailSender` (tests). Crewly uses it from PyPI (also in its
+      Worker `pylock.toml`); its `TEMPORARY` copy is deleted. Insurly's
+      `notifications/email_sender.py` can move onto it next. Also `insert_statements(table,
       columns, rows)`: multi-row `INSERT`s for `batch()`, each within D1's 100 bound parameters
       (`D1_MAX_PARAMS`), so Crewly's people import is a few dozen statements, not hundreds
-      (its `TEMPORARY` copy is `crewly-api/src/core/bulk/`). 8 tests; auth and ai still pass.
+      (its copy is deleted too). 8 tests; auth and ai still pass.
 
 - [x] **`wiltech-labs-organization` 1.0.0** published (2026-11-15): an organisation's structure. `OrgStructure` checks where a node may sit before an app saves
       it (`check_add`, `check_move`; `problems`/`check` for a whole structure): one `ORG` at the

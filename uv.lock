@@ -591,7 +591,7 @@ dev = [
 
 [[package]]
 name = "wiltech-labs-core"
-version = "1.1.2"
+version = "1.1.3"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "fastapi" },
@@ -602,10 +602,14 @@ dependencies = [
 sqlite = [
     { name = "aiosqlite" },
 ]
+webpush = [
+    { name = "cryptography" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "aiosqlite" },
+    { name = "cryptography" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
 ]
@@ -613,14 +617,16 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiosqlite", marker = "extra == 'sqlite'", specifier = ">=0.20" },
+    { name = "cryptography", marker = "extra == 'webpush'", specifier = ">=42" },
     { name = "fastapi", specifier = ">=0.110" },
     { name = "httpx", specifier = ">=0.27" },
 ]
-provides-extras = ["sqlite"]
+provides-extras = ["sqlite", "webpush"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "aiosqlite" },
+    { name = "cryptography" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
 ]

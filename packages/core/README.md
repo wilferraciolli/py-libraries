@@ -7,13 +7,14 @@ router. See
 [`docs/PYTHON_APP_CONVENTIONS.md`](https://github.com/wilferraciolli/py-libraries/blob/main/docs/PYTHON_APP_CONVENTIONS.md).
 
 Pure Python. `aiosqlite` is an extra, so a Cloudflare Worker (D1 only) installs nothing it
-can't load.
+can't load. So is `cryptography`, for Web Push (`webpush`), which Pyodide ships for Workers.
 
 ## Install
 
 ```bash
 uv add "wiltech-labs-core[sqlite]"   # apps that run locally / in Docker on SQLite (all of them)
 uv add wiltech-labs-core             # a Worker-only service that never touches SQLite
+uv add "wiltech-labs-core[sqlite,webpush]"  # also sends Web Push (needs `cryptography`, which Pyodide ships)
 ```
 
 ## Usage
@@ -75,6 +76,10 @@ await db.batch([
 | `EMAIL_MODE` | `get_email_sender` | `log` (`resend` sends) |
 | `RESEND_API_KEY` | resend (a secret: `npx wrangler secret put RESEND_API_KEY`) | — |
 | `EMAIL_FROM`, `EMAIL_FROM_NAME` | resend: the sender, on a domain verified at Resend | —, none |
+| `PUSH_MODE` | `get_push_sender` | `log` (`webpush` sends) |
+| `VAPID_PUBLIC_KEY` | both modes: the key browsers subscribe with (`generate_vapid_keys()`, once) | none: push isn't offered |
+| `VAPID_PRIVATE_KEY` | webpush (a secret: `npx wrangler secret put VAPID_PRIVATE_KEY`) | — |
+| `VAPID_SUBJECT` | webpush: a contact for the push services, `mailto:` or `https:` | — |
 
 Values come from the Worker env (`wrangler.jsonc` vars and secrets) first, then the process
 environment. `.env` in the working directory is loaded into the process environment on
@@ -102,10 +107,23 @@ import, without overriding anything already set.
 | `EmailSender` | Protocol: `send(message)`, raising `UpstreamError` if the provider refuses it |
 | `get_email_sender(connection)` | Chooses a sender from `EMAIL_MODE`; `connection` is the request, or a cron job's object with a `scope` holding the Worker `env` |
 | `ResendEmailSender(api_key, sender, transport=None)`, `LoggingEmailSender`, `MemoryEmailSender` | Resend's HTTP API; a log; a list (`sent`) for tests. `sender_address(address, name)` makes `Name <address>` |
+| `PushSubscription(endpoint, p256dh, auth)`, `PushMessage(data, ttl_seconds=86400, urgency="normal", topic=None)` | What a browser's `PushSubscription.toJSON()` gives; a message, its `data` sent as JSON (at most `MAX_PUSH_PAYLOAD_BYTES`, 3993 bytes) |
+| `PushSender`, `PushResult` | Protocol: `public_key` (the VAPID key to subscribe with, or `None`) and `send(subscription, message)`, returning `DELIVERED`, or `GONE` when the subscription has ended (forget it); `UpstreamError` when refused |
+| `get_push_sender(connection)` | Chooses a sender from `PUSH_MODE`, as `get_email_sender` does |
+| `WebPushSender(keys, subject, transport=None)`, `LoggingPushSender(public_key=None)`, `MemoryPushSender()` | RFC 8291 encryption and RFC 8292 VAPID, one POST per device; a log; a list (`sent`, and `gone` endpoints) for tests |
+| `VapidKeys(public_key, private_key)`, `generate_vapid_keys()`, `vapid_authorization(endpoint, keys, subject, now=None)`, `read_vapid_authorization(header, public_key)` | The app's key pair (checked to be one); the `Authorization` header a push service wants; its claims, once verified (tests) |
+| `is_push_service(endpoint)`, `PUSH_SERVICE_HOSTS` | Whether an endpoint is at Chrome's, Firefox's, Safari's or Edge's push service: refuse any other, so a user can't make the app POST anywhere |
+| `encrypt_push_payload(payload, p256dh, auth)`, `decrypt_push_payload(body, private_key, auth)`, `new_browser_keys()`, `BrowserKeys.read(body)` | The `aes128gcm` body (RFC 8291); reading it as the browser would, for tests |
 | `AppError`, `NotFoundError` (404), `ForbiddenError` (403), `ConflictError` (409), `InvalidInputError` (422), `TooManyRequestsError` (429 + `Retry-After`), `UpstreamError` (502), `NotConfiguredError` (503) | Business errors services raise |
 | `register_error_handlers(app)` | Maps `AppError` to its status code |
 | `EnvCORSMiddleware(app, default_origins="")`, `allowed_origins(scope, default="")` | CORS with origins read per request (fallback `default_origins`); unhandled errors still get CORS headers |
 | `health_router(checks=None, prefix="/health")`, `HealthCheck`, `database_check` | `GET /health`; 503 if any check fails |
+| `t(template, **values)`, `Text(template, **values)`, `N_(sentence)`, `labels(mapping)` | A sentence in the request's language now; one kept to render later (`render(language)`); a constant marked for translation where it's shown; a fixed mapping whose labels are translated when read |
+| `add_translations(language, entries)`, `translate(sentence, language=None)`, `render(template, values, language=None)`, `catalogue(language)`, `supported_languages()`, `clear_translations()` | Catalogues: English sentence → translation, per language tag (`el-CY`); a missing entry stays English |
+| `xlsx_bytes(sheets)`, `Sheet(name, header, rows)`, `XLSX_MEDIA_TYPE` | An Excel workbook from rows, standard library only (runs in a Worker): numbers, dates and booleans typed, text never a formula, a bold, frozen header with filters |
+| `format_date(value, pattern, language=None)`, `Translated` | `strftime` with the language's day and month names (and `%-d` on every platform); a Pydantic `str` field that shows a built-in English value in the reader's language until someone renames it (response models only) |
+| `current_language()`, `use_language(language)`, `negotiate_language(header, supported=None)`, `DEFAULT_LANGUAGE` | The language being served (`en-GB` outside a request); a block rendered in another (an email to one recipient); the best supported language for an `Accept-Language` header |
+| `register_translations(app, supported=None)`, `LanguageMiddleware`, `handle_validation_error`, `validation_message`, `add_validation_messages`, `VALIDATION_MESSAGES` | Each request served in its `Accept-Language` (answered with `Content-Language`), and Pydantic's 422 messages in it: Greek built in, by error type |
 
 ### Guarded writes with `execute_returning`
 
@@ -153,6 +171,49 @@ await sender.send(EmailMessage(
 A Worker can't open SMTP connections, so the real sender is one HTTPS request to Resend. Until
 `EMAIL_MODE=resend` and a key are set, messages are only logged. Send from a job or an outbox,
 not inside the request that caused the email: a slow provider then never slows a page.
+
+### Web Push
+
+```python
+from wiltech_labs_core import PushMessage, PushResult, PushSubscription, get_push_sender, is_push_service
+
+sender = get_push_sender(request)
+sender.public_key  # give it to the browser: pushManager.subscribe({applicationServerKey: ...})
+
+# The browser's subscription (refuse it unless is_push_service(endpoint)), then later, from a job:
+result = await sender.send(PushSubscription(endpoint, p256dh, auth), PushMessage(
+    {"notification": {"title": "Your shifts changed", "body": "Mon 26 Oct 07:00 to 15:00"}},
+))
+if result == PushResult.GONE:
+    ...  # the browser unsubscribed: delete the subscription
+```
+
+Make the key pair once with `generate_vapid_keys()` and keep it: a new pair leaves every
+subscription unusable. Until `PUSH_MODE=webpush`, messages are only logged. As with email, send
+from a job or an outbox: one request per device, and a slow push service never slows a page.
+`cryptography` is imported only when a message is encrypted or signed (the `webpush` extra).
+
+### Text in the reader's language
+
+```python
+from wiltech_labs_core import N_, Text, add_translations, labels, register_translations, t, use_language
+
+add_translations("el-CY", {
+    "Todo not found": "Η εργασία δεν βρέθηκε",
+    "{name} asked for leave from {start:%d/%m/%Y}": "{name} ζήτησε άδεια από {start:%d/%m/%Y}",
+})
+register_translations(app)                       # Accept-Language → current_language(); 422s in it
+
+raise NotFoundError(t("Todo not found"))         # 404 {"detail": "Η εργασία δεν βρέθηκε"} for el-CY
+title = Text("{name} asked for leave from {start:%d/%m/%Y}", name=name, start=start)
+title.render("el-CY")                            # later, in the recipient's language
+STATUS_LABELS = labels({"APPROVED": "Approved"})  # translated each time it's read
+```
+
+The English sentence is the key, so the code reads as it always did and a sentence nobody has
+translated yet stays English. Placeholders are `str.format` fields, format specs included; the
+translation uses the same names. A validator's `ValueError(t("..."))` reaches the 422 in the
+request's language, without Pydantic's "Value error, " in front.
 
 ### `batch` atomicity
 
