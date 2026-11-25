@@ -80,6 +80,7 @@ await db.batch([
 | `VAPID_PUBLIC_KEY` | both modes: the key browsers subscribe with (`generate_vapid_keys()`, once) | none: push isn't offered |
 | `VAPID_PRIVATE_KEY` | webpush (a secret: `npx wrangler secret put VAPID_PRIVATE_KEY`) | — |
 | `VAPID_SUBJECT` | webpush: a contact for the push services, `mailto:` or `https:` | — |
+| `TURNSTILE_SECRET_KEY` | `get_turnstile` (a secret: the Turnstile widget's secret key) | none: every form passes |
 
 Values come from the Worker env (`wrangler.jsonc` vars and secrets) first, then the process
 environment. `.env` in the working directory is loaded into the process environment on
@@ -118,9 +119,11 @@ import, without overriding anything already set.
 | `register_error_handlers(app)` | Maps `AppError` to its status code |
 | `EnvCORSMiddleware(app, default_origins="")`, `allowed_origins(scope, default="")` | CORS with origins read per request (fallback `default_origins`); unhandled errors still get CORS headers |
 | `health_router(checks=None, prefix="/health")`, `HealthCheck`, `database_check` | `GET /health`; 503 if any check fails |
+| `get_turnstile(request)`, `Turnstile`, `CloudflareTurnstile`, `OpenTurnstile`, `TurnstileResult`, `client_ip(request)`, `TURNSTILE_VERIFY_URL` | Whether a form was sent by a person: Cloudflare Turnstile's siteverify with `TURNSTILE_SECRET_KEY`, failing closed; without it every form passes |
 | `t(template, **values)`, `Text(template, **values)`, `N_(sentence)`, `labels(mapping)` | A sentence in the request's language now; one kept to render later (`render(language)`); a constant marked for translation where it's shown; a fixed mapping whose labels are translated when read |
 | `add_translations(language, entries)`, `translate(sentence, language=None)`, `render(template, values, language=None)`, `catalogue(language)`, `supported_languages()`, `clear_translations()` | Catalogues: English sentence → translation, per language tag (`el-CY`); a missing entry stays English |
 | `xlsx_bytes(sheets)`, `Sheet(name, header, rows)`, `XLSX_MEDIA_TYPE` | An Excel workbook from rows, standard library only (runs in a Worker): numbers, dates and booleans typed, text never a formula, a bold, frozen header with filters |
+| `read_xlsx(data, max_rows=None)` | The first sheet of a workbook someone sent (an import template) as rows of text, standard library only; `ValueError` for anything that isn't one |
 | `format_date(value, pattern, language=None)`, `add_date_names(language, short_days, days, short_months, months)`, `Translated` | `strftime` with the language's day and month names (Greek and Nepali built in; `add_date_names` adds another's), and `%-d` on every platform; a Pydantic `str` field that shows a built-in English value in the reader's language until someone renames it (response models only) |
 | `current_language()`, `use_language(language)`, `negotiate_language(header, supported=None)`, `DEFAULT_LANGUAGE` | The language being served (`en-GB` outside a request); a block rendered in another (an email to one recipient); the best supported language for an `Accept-Language` header |
 | `register_translations(app, supported=None)`, `LanguageMiddleware`, `handle_validation_error`, `validation_message`, `add_validation_messages`, `VALIDATION_MESSAGES` | Each request served in its `Accept-Language` (answered with `Content-Language`), and Pydantic's 422 messages in it: Greek built in, by error type |
@@ -192,6 +195,21 @@ Make the key pair once with `generate_vapid_keys()` and keep it: a new pair leav
 subscription unusable. Until `PUSH_MODE=webpush`, messages are only logged. As with email, send
 from a job or an outbox: one request per device, and a slow push service never slows a page.
 `cryptography` is imported only when a message is encrypted or signed (the `webpush` extra).
+
+### Turnstile
+
+```python
+from wiltech_labs_core import client_ip, get_turnstile
+
+result = await get_turnstile(request).verify(body.turnstile_token, client_ip(request), action="sign-up")
+if not result.success:
+    raise InvalidInputError(t("Show you're a person: try the check again"))
+```
+
+The page shows Turnstile's widget (with `data-action` if the check passes `action`) and sends the
+token it hands over with the form. A token is good once, for five minutes. Without
+`TURNSTILE_SECRET_KEY` the check is `OpenTurnstile`, which passes everything, so a laptop and the
+tests need no widget; `enabled` says which, for a page that shows the widget only when it counts.
 
 ### Text in the reader's language
 

@@ -5,7 +5,7 @@ Config that reads the Worker env or .env, the portable Database protocol
 (SQLite / D1 binding / D1 over HTTP), portable file storage (a local folder /
 an R2 bucket binding), email (Resend, or a log), text in the request's language
 (i18n), Excel workbooks, Web Push (the `webpush` extra), the AppError family,
-per-request CORS and a health router.
+per-request CORS, a health router and Cloudflare Turnstile's check of a form.
 
 This module is the entire public surface — import from `wiltech_labs_core`,
 not from its sub-packages.
@@ -78,7 +78,7 @@ from wiltech_labs_core.i18n import (
     use_language,
     validation_message,
 )
-from wiltech_labs_core.spreadsheets import XLSX_MEDIA_TYPE, Sheet, xlsx_bytes
+from wiltech_labs_core.spreadsheets import XLSX_MEDIA_TYPE, Sheet, read_xlsx, xlsx_bytes
 from wiltech_labs_core.webpush import (
     MAX_PUSH_PAYLOAD_BYTES,
     PUSH_SERVICE_HOSTS,
@@ -100,9 +100,29 @@ from wiltech_labs_core.webpush import (
     read_vapid_authorization,
     vapid_authorization,
 )
-from wiltech_labs_core.web import EnvCORSMiddleware, HealthCheck, allowed_origins, database_check, health_router
+from wiltech_labs_core.web import (
+    TURNSTILE_VERIFY_URL,
+    CloudflareTurnstile,
+    EnvCORSMiddleware,
+    HealthCheck,
+    OpenTurnstile,
+    Turnstile,
+    TurnstileResult,
+    allowed_origins,
+    client_ip,
+    database_check,
+    get_turnstile,
+    health_router,
+)
 
 __all__ = [
+    "TURNSTILE_VERIFY_URL",
+    "CloudflareTurnstile",
+    "OpenTurnstile",
+    "Turnstile",
+    "TurnstileResult",
+    "client_ip",
+    "get_turnstile",
     "MAX_PUSH_PAYLOAD_BYTES",
     "PUSH_SERVICE_HOSTS",
     "BrowserKeys",
@@ -125,6 +145,7 @@ __all__ = [
     "XLSX_MEDIA_TYPE",
     "Sheet",
     "xlsx_bytes",
+    "read_xlsx",
     "DEFAULT_LANGUAGE",
     "Labels",
     "LanguageMiddleware",

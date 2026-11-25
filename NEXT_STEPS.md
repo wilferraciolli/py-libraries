@@ -37,12 +37,20 @@ is the master; other apps are brought in line with it later.
 
 ## Next
 
-- [ ] Review and publish **`wiltech-labs-core` 1.1.4** (drafted 2026-11-24, not committed): Nepali
-      day and month names built into `format_date` (CLDR's, Gregorian), beside the Greek, and
-      `add_date_names(language, short_days, days, short_months, months)` for any other language,
-      so an app adding a language needs no library release for its dates. For Crewly's employee
-      screens in Nepali (build plan 2.6): until it is out, Crewly's Nepali sentences show English
-      day and month names ("सोम" once it is). 1 test.
+- [ ] Review and publish **`wiltech-labs-core` 1.1.5** (drafted 2026-11-24, not committed):
+      `read_xlsx(data, max_rows=None)`, the first sheet of a workbook someone sends, as rows of text
+      (shared strings, rich text, inline strings, gaps), standard library only, so it runs in a
+      Worker. For Crewly's payroll layout read from a payroll system's own import template (build
+      plan 2.4; `TEMPORARY` copy in `crewly-api/src/core/xlsx_reader.py`). 2 tests.
+      Also (2026-11-25) `get_turnstile(request)`: Cloudflare Turnstile's siteverify with
+      `TURNSTILE_SECRET_KEY` (fails closed; `action` checked when given), `OpenTurnstile` without
+      it, and `client_ip(request)` (`CF-Connecting-IP`). For Crewly's sign-up form (build plan 3.1;
+      `TEMPORARY` copy in `crewly-api/src/core/turnstile.py`). 7 tests.
+
+- [x] **`wiltech-labs-core` 1.1.4** published (2026-11-24): Nepali day and month names built into
+      `format_date` (CLDR's, Gregorian), beside the Greek, and `add_date_names(language,
+      short_days, days, short_months, months)` for any other language. Crewly requires it for its
+      Nepali employee screens (build plan 2.6). 1 test.
 
 - [x] **`wiltech-labs-core` 1.1.3** published (2026-11-24). Crewly requires
       `wiltech-labs-core[sqlite,webpush]>=1.1.3` and its three `TEMPORARY` copies are deleted. Text

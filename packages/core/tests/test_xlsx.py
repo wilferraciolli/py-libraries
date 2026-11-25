@@ -69,3 +69,50 @@ def test_a_workbook_needs_a_sheet_and_drops_characters_xml_forbids():
         xlsx_bytes([])
     cells = _cells(_sheet(xlsx_bytes([Sheet("S", ["A"], [["bell\x07 and tab\tkept"]])])))
     assert cells["A2"] == ("inlineStr", "bell and tab\tkept")
+
+
+# Reading: what a person sends (an import template).
+
+EXCEL_SHEET = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="D1" t="inlineStr"><is><t>Ώρες</t></is></c></row>
+<row r="2"><c r="A2"><v>1042</v></c><c r="B2" t="s"><v>2</v></c><c r="D2"><v>37.5</v></c></row>
+</sheetData></worksheet>"""
+SHARED = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="3" uniqueCount="3">
+<si><t>Employee No</t></si><si><r><t>Sur</t></r><r><t>name</t></r></si><si><t>Georgiou</t></si></sst>"""
+WORKBOOK = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="Import" sheetId="1" r:id="rId7"/></sheets></workbook>"""
+RELS = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId7" Type="worksheet" Target="worksheets/data.xml"/></Relationships>"""
+
+
+def excel_made() -> bytes:
+    """A workbook the way Excel writes one: shared strings, rich text, a gap, a sheet not called sheet1."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as book:
+        book.writestr("xl/workbook.xml", WORKBOOK)
+        book.writestr("xl/_rels/workbook.xml.rels", RELS)
+        book.writestr("xl/sharedStrings.xml", SHARED)
+        book.writestr("xl/worksheets/data.xml", EXCEL_SHEET)
+    return buffer.getvalue()
+
+
+def test_a_workbook_reads_back_as_text_rows():
+    from wiltech_labs_core import read_xlsx
+
+    assert read_xlsx(excel_made()) == [["Employee No", "Surname", "", "Ώρες"], ["1042", "Georgiou", "", "37.5"]]
+    assert read_xlsx(excel_made(), max_rows=1) == [["Employee No", "Surname", "", "Ώρες"]]
+    ours = xlsx_bytes([Sheet("Hours", ["Employee", "Hours"], [["Eleni", Decimal("7.5")]])])
+    assert read_xlsx(ours) == [["Employee", "Hours"], ["Eleni", "7.5"]]
+
+
+def test_what_is_not_a_workbook_is_refused():
+    from wiltech_labs_core import read_xlsx
+
+    for data in (b"Employee;Hours\n", b"PK\x03\x04 broken", b""):
+        with pytest.raises(ValueError):
+            read_xlsx(data)
