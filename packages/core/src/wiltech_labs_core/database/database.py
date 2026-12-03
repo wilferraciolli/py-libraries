@@ -167,6 +167,12 @@ class SQLiteDatabase:
             await conn.close()
 
 
+def _unwrap_binding(value: Any) -> Any:
+    """The JS object behind a Workers SDK binding wrapper, or the value itself."""
+    inner = getattr(value, "_binding", None)
+    return value if inner is None else inner
+
+
 class D1BindingDatabase:
     """Cloudflare Worker D1 binding adapter for env.DB."""
 
@@ -237,7 +243,12 @@ class D1BindingDatabase:
 
     async def batch(self, statements: Sequence[Statement]) -> None:
         """D1's batch(): the statements run as one implicit transaction."""
-        prepared = [self._statement(sql, params) for sql, params in statements]
+        # The Workers Python SDK wraps bindings, so prepare() can return a Python
+        # wrapper around the JS statement. Hand D1 the JS statement itself:
+        # to_js() would wrap a Python object in a borrowed proxy that Pyodide
+        # destroys before D1 reads it ("This borrowed proxy was automatically
+        # destroyed"). Raw JsProxy statements have no `_binding` and pass as is.
+        prepared = [_unwrap_binding(self._statement(sql, params)) for sql, params in statements]
         try:
             # D1 expects a JS array; a Python list reaches JS as a PyProxy.
             from pyodide.ffi import to_js

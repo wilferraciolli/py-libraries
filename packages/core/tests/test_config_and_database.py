@@ -165,6 +165,23 @@ async def test_d1_binding_batch_prepares_every_statement_and_sends_one_batch():
     assert d1.log == [("batch", [("INSERT A", (1,)), ("INSERT B", (2,))])]
 
 
+class SdkWrappedD1(FakeD1):
+    """Like the Workers Python SDK: prepare() returns a Python wrapper around the JS statement."""
+
+    def prepare(self, sql):
+        return SimpleNamespace(_binding=super().prepare(sql), bind=None)
+
+    async def batch(self, statements):
+        assert all(isinstance(s, FakeStatement) for s in statements), "batch() got SDK wrappers, not JS statements"
+        await super().batch(statements)
+
+
+async def test_d1_binding_batch_unwraps_sdk_statement_wrappers():
+    d1 = SdkWrappedD1()
+    await D1BindingDatabase(d1).batch([("INSERT A", ())])
+    assert d1.log == [("batch", [("INSERT A", ())])]
+
+
 async def test_d1_http_posts_sql_and_params():
     seen = []
 
