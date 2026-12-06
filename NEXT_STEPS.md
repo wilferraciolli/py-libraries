@@ -37,15 +37,29 @@ is the master; other apps are brought in line with it later.
 
 ## Next
 
-- [ ] Review and publish **`wiltech-labs-core` 1.1.5** (drafted 2026-11-24, not committed):
+- [ ] Review and publish **`wiltech-labs-core` 1.1.7** (drafted 2026-11-26, committed 2026-12-06):
+      `wiltech_labs_core.payments`: Stripe over httpx, so it runs in a Worker (Stripe's SDK
+      doesn't). `get_stripe(request)` with `STRIPE_SECRET_KEY` (None without), `StripeClient`
+      (`create_customer`, `create_checkout_session` for a subscription, `create_portal_session`,
+      `get_price` with its tiers, `get_subscription`, `set_quantities` without proration),
+      `verify_stripe_event` for webhooks (`Stripe-Signature`, five minutes' tolerance),
+      `sign_stripe_payload` for tests, `form_encode`. For Crewly's billing (build plan 3.4;
+      `TEMPORARY` copy in `crewly-api/src/core/stripe_client.py`). 7 tests.
+      Also `wiltech_labs_core.queues`: `get_queue(request, binding="JOBS")` (a Worker Queue binding,
+      or None), `QueueBinding.send_batch` (100 messages a call), `InlineQueue` for tests,
+      `queued_messages(batch)` for a consumer. For Crewly's daily jobs fanned out per organisation
+      (build plan 3.6; `TEMPORARY` copy in `crewly-api/src/core/queue_client.py`). 4 tests.
+
+- [x] **`wiltech-labs-core` 1.1.5** published (2026-11-25):
       `read_xlsx(data, max_rows=None)`, the first sheet of a workbook someone sends, as rows of text
       (shared strings, rich text, inline strings, gaps), standard library only, so it runs in a
       Worker. For Crewly's payroll layout read from a payroll system's own import template (build
-      plan 2.4; `TEMPORARY` copy in `crewly-api/src/core/xlsx_reader.py`). 2 tests.
-      Also (2026-11-25) `get_turnstile(request)`: Cloudflare Turnstile's siteverify with
+      plan 2.4). 2 tests.
+      And `get_turnstile(request)`: Cloudflare Turnstile's siteverify with
       `TURNSTILE_SECRET_KEY` (fails closed; `action` checked when given), `OpenTurnstile` without
-      it, and `client_ip(request)` (`CF-Connecting-IP`). For Crewly's sign-up form (build plan 3.1;
-      `TEMPORARY` copy in `crewly-api/src/core/turnstile.py`). 7 tests.
+      it, and `client_ip(request)` (`CF-Connecting-IP`). For Crewly's sign-up form (build plan 3.1).
+      7 tests. Crewly requires `wiltech-labs-core[sqlite,webpush]>=1.1.5` (also in its Worker
+      `pylock.toml`); its two `TEMPORARY` copies are deleted.
 
 - [x] **`wiltech-labs-core` 1.1.4** published (2026-11-24): Nepali day and month names built into
       `format_date` (CLDR's, Gregorian), beside the Greek, and `add_date_names(language,

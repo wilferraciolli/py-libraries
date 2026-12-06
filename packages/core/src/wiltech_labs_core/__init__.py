@@ -5,7 +5,9 @@ Config that reads the Worker env or .env, the portable Database protocol
 (SQLite / D1 binding / D1 over HTTP), portable file storage (a local folder /
 an R2 bucket binding), email (Resend, or a log), text in the request's language
 (i18n), Excel workbooks, Web Push (the `webpush` extra), the AppError family,
-per-request CORS, a health router and Cloudflare Turnstile's check of a form.
+per-request CORS, a health router, Cloudflare Turnstile's check of a form, and
+Stripe for an app that sells a subscription (payments), and Cloudflare Queues
+(queues).
 
 This module is the entire public surface — import from `wiltech_labs_core`,
 not from its sub-packages.
@@ -101,6 +103,25 @@ from wiltech_labs_core.webpush import (
     read_vapid_authorization,
     vapid_authorization,
 )
+from wiltech_labs_core.payments import (
+    STRIPE_API_URL,
+    StripeClient,
+    StripeError,
+    StripeSignatureError,
+    form_encode,
+    get_stripe,
+    sign_stripe_payload,
+    verify_stripe_event,
+)
+from wiltech_labs_core.queues import (
+    MAX_BATCH,
+    InlineQueue,
+    Queue,
+    QueueBinding,
+    QueuedMessage,
+    get_queue,
+    queued_messages,
+)
 from wiltech_labs_core.web import (
     TURNSTILE_VERIFY_URL,
     CloudflareTurnstile,
@@ -120,6 +141,21 @@ __all__ = [
     "WorkersFetchTransport",
     "default_transport",
     "in_worker",
+    "MAX_BATCH",
+    "InlineQueue",
+    "Queue",
+    "QueueBinding",
+    "QueuedMessage",
+    "get_queue",
+    "queued_messages",
+    "STRIPE_API_URL",
+    "StripeClient",
+    "StripeError",
+    "StripeSignatureError",
+    "form_encode",
+    "get_stripe",
+    "sign_stripe_payload",
+    "verify_stripe_event",
     "TURNSTILE_VERIFY_URL",
     "CloudflareTurnstile",
     "OpenTurnstile",

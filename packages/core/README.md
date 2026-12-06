@@ -81,6 +81,7 @@ await db.batch([
 | `VAPID_PRIVATE_KEY` | webpush (a secret: `npx wrangler secret put VAPID_PRIVATE_KEY`) | — |
 | `VAPID_SUBJECT` | webpush: a contact for the push services, `mailto:` or `https:` | — |
 | `TURNSTILE_SECRET_KEY` | `get_turnstile` (a secret: the Turnstile widget's secret key) | none: every form passes |
+| `STRIPE_SECRET_KEY` | `get_stripe` (a secret: Stripe's `sk_live_...` or `sk_test_...`) | none: `get_stripe` is None, nothing to buy |
 
 Values come from the Worker env (`wrangler.jsonc` vars and secrets) first, then the process
 environment. `.env` in the working directory is loaded into the process environment on
@@ -119,6 +120,8 @@ import, without overriding anything already set.
 | `register_error_handlers(app)` | Maps `AppError` to its status code |
 | `EnvCORSMiddleware(app, default_origins="")`, `allowed_origins(scope, default="")` | CORS with origins read per request (fallback `default_origins`); unhandled errors still get CORS headers |
 | `health_router(checks=None, prefix="/health")`, `HealthCheck`, `database_check` | `GET /health`; 503 if any check fails |
+| `get_queue(request, binding="JOBS")`, `QueueBinding`, `InlineQueue`, `queued_messages(batch)`, `QueuedMessage`, `Queue`, `MAX_BATCH` | Cloudflare Queues: send a message per unit of work (at most 100 a call) and consume each in its own Worker invocation; None without the binding, so the app works in place; `InlineQueue` for tests |
+| `get_stripe(request)`, `StripeClient`, `StripeError`, `verify_stripe_event`, `StripeSignatureError`, `sign_stripe_payload`, `form_encode` | Stripe for an app selling a subscription, over httpx (it runs in a Worker): a hosted checkout, the customer portal, prices with their tiers, a subscription's quantities; a webhook trusted only with a fresh signature |
 | `get_turnstile(request)`, `Turnstile`, `CloudflareTurnstile`, `OpenTurnstile`, `TurnstileResult`, `client_ip(request)`, `TURNSTILE_VERIFY_URL` | Whether a form was sent by a person: Cloudflare Turnstile's siteverify with `TURNSTILE_SECRET_KEY`, failing closed; without it every form passes |
 | `t(template, **values)`, `Text(template, **values)`, `N_(sentence)`, `labels(mapping)` | A sentence in the request's language now; one kept to render later (`render(language)`); a constant marked for translation where it's shown; a fixed mapping whose labels are translated when read |
 | `add_translations(language, entries)`, `translate(sentence, language=None)`, `render(template, values, language=None)`, `catalogue(language)`, `supported_languages()`, `clear_translations()` | Catalogues: English sentence → translation, per language tag (`el-CY`); a missing entry stays English |
@@ -210,6 +213,54 @@ The page shows Turnstile's widget (with `data-action` if the check passes `actio
 token it hands over with the form. A token is good once, for five minutes. Without
 `TURNSTILE_SECRET_KEY` the check is `OpenTurnstile`, which passes everything, so a laptop and the
 tests need no widget; `enabled` says which, for a page that shows the widget only when it counts.
+
+### Queues
+
+```python
+from wiltech_labs_core import get_queue, queued_messages
+
+queue = get_queue(request)  # the Worker's env.JOBS Queue binding, or None: do the work in place
+if queue is not None:
+    await queue.send_batch([{"organisation_id": org} for org in organisations])  # 100 a call
+
+# the Worker's consumer, wrangler.jsonc `queues.consumers`
+async def queue(self, batch, env=None, ctx=None):
+    for message in queued_messages(batch):
+        try:
+            await run_for(message.body["organisation_id"])
+            message.ack()
+        except Exception:
+            message.retry()
+```
+
+Each message is its own invocation when the consumer's `max_batch_size` is 1, with its own time and
+query limits: how a daily job grows past one cron run. `InlineQueue` keeps what is sent for a test
+to `drain()` into the same consumer.
+
+### Stripe
+
+```python
+from wiltech_labs_core import StripeSignatureError, get_stripe, verify_stripe_event
+
+stripe = get_stripe(request)  # None without STRIPE_SECRET_KEY: offer nothing to buy
+session = await stripe.create_checkout_session(
+    customer=customer_id, line_items=[{"price": price_id, "quantity": 18}],
+    success_url=f"{app_url}/billing?done=1", cancel_url=f"{app_url}/billing",
+    client_reference_id=organisation_id, subscription_metadata={"organisation_id": organisation_id},
+)
+# send the person to session["url"]; later, on the 1st:
+await stripe.set_quantities(subscription_id, {price_id: active_people})  # from the next invoice
+
+# the webhook route: the raw body, the header, the endpoint's secret
+event = verify_stripe_event(await request.body(), request.headers.get("Stripe-Signature"), webhook_secret)
+```
+
+Prices live in Stripe, not in code: an app maps its keys to Stripe's price ids in its configuration.
+Payment methods are the ones turned on in Stripe's dashboard (card, SEPA Direct Debit). A refusal is a
+`StripeError` with Stripe's message, status and code (status 0: Stripe couldn't be reached). A webhook
+older than five minutes, or not signed with the secret, is a `StripeSignatureError`. In tests,
+`StripeClient(key, transport=httpx.MockTransport(...))` answers for Stripe and
+`sign_stripe_payload(payload, secret)` signs an event as Stripe would.
 
 ### Text in the reader's language
 
