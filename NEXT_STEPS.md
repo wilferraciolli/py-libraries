@@ -15,18 +15,19 @@ is the master; other apps are brought in line with it later.
       min/max/default`, `NoMetadata`, `as_utc`, `UtcDateTime`, for `fastapi-ai`.
 - [x] Published **1.0.0** to PyPI (2026-10-02) — 0.2.0's contents, first stable release.
       `fastapi-template` now requires `wiltech-labs-rest>=1.0.0`; smoke test re-run.
-- [x] `wiltech-labs-rest` 1.0.1 (built, **not yet published**) — `insurly-api`'s
+- [x] `wiltech-labs-rest` 1.0.1 published (2026-10-02) — `insurly-api`'s
       `core/common/` extras: `MetadataBase`, `read_only`, `mandatory`, `UtcTimestamp`
       (its serializing `UtcDateTime`), `Money`, `money`, `BlankAsNone`, `EmptyIfNone`,
       `utc_now`, `to_db_datetime`, `to_db_date`; plus `resource-management-api`'s
       `CamelModel`, as `CamelModel` / `CamelLinkedResource` / `CamelMetadataBase`.
 - [x] `insurly-api` switched: `core/common/` deleted, everything imported from
       `wiltech_labs_rest`. Responses verified identical on 19 endpoints; Worker
-      dry-run bundles the package. Needs 1.0.1 on PyPI, then `uv lock`.
+      dry-run bundles the package. Locked to 1.0.1.
 - [x] `resource-management-api` switched: `core/common/` deleted, everything imported
-      from `wiltech_labs_rest`. Needs 1.0.1 on PyPI, then `uv lock`.
+      from `wiltech_labs_rest`. Locked to 1.0.1.
 - [x] `wiltech-labs-core`, `wiltech-labs-auth`, `wiltech-labs-ai` 0.1.0 built (in
-      PythonTutorials' `libraries/` staging area, moved here). **Not yet published.**
+      PythonTutorials' `libraries/` staging area, moved here). First published as **1.0.1**
+      (2026-10-13).
       `fastapi-template` already imports core + auth (verified against the local packages).
 
 - [x] **`wiltech-labs-ai` 1.0.2** published (2026-11-12): provider fallback (`get_fallback_ai`,
@@ -49,6 +50,18 @@ is the master; other apps are brought in line with it later.
       or None), `QueueBinding.send_batch` (100 messages a call), `InlineQueue` for tests,
       `queued_messages(batch)` for a consumer. For Crewly's daily jobs fanned out per organisation
       (build plan 3.6; `TEMPORARY` copy in `crewly-api/src/core/queue_client.py`). 4 tests.
+      Also carries 1.1.6, which was never published on its own: the D1 binding's `batch()` hands
+      D1 the JS statements behind the Workers Python SDK's wrappers (every batch failed with "This
+      borrowed proxy was automatically destroyed"), and `default_transport()` /
+      `WorkersFetchTransport` / `in_worker()`, httpx over the Worker's `fetch()` (outbound calls
+      failed with "SSL is not supported in Pyodide"), verified under `pywrangler dev`. Tagged
+      `core-v1.1.7`, the first core tag.
+
+- [ ] Make core's own HTTP clients work in a Worker by default. `get_email_sender`,
+      `get_push_sender`, `get_turnstile` and `get_stripe` build `ResendEmailSender`,
+      `WebPushSender`, `CloudflareTurnstile` and `StripeClient` without a `transport`, and auth's
+      JWKS fetch takes none, so in a Python Worker they use httpx's socket transport and fail as
+      1.1.6 found. Default them to `default_transport()`.
 
 - [x] **`wiltech-labs-core` 1.1.5** published (2026-11-25):
       `read_xlsx(data, max_rows=None)`, the first sheet of a workbook someone sends, as rows of text
@@ -118,40 +131,42 @@ is the master; other apps are brought in line with it later.
       `@wiltech-labs/ngx-calendar` 1.0.3's `holidays` input. Crewly depends on it (its copy is
       gone). Still unverified in a Python Worker (pure Python, should bundle).
 
-- [ ] Review and publish **`wiltech-labs-core` 1.1.0** (drafted for Crewly, not yet committed):
+- [x] **`wiltech-labs-core` 1.1.0** published (2026-10-19), drafted for Crewly:
       `Database.execute_returning` on every adapter; `UniqueConstraintError` mapped by every
       adapter (also from `batch`); D1 binding sends `None` as JS `null` (Pyodide's default
       `undefined` is rejected by D1) and converts result rows to dicts; each SQLite migration
       runs in one transaction with its bookkeeping row; SQLite turns on `PRAGMA foreign_keys`
       (D1 enforces foreign keys already, so local runs now match: check other apps' local data).
       Then `crewly-api` deletes its `core/config/database.py` shim and imports from here.
-- [ ] Review and publish **`wiltech-labs-core` 1.1.1** (new, 2026-10-24, not committed): portable
+- [x] **`wiltech-labs-core` 1.1.1** published (2026-11-05): portable
       file storage, `FileStore` with `LocalFileStore` (a folder) and `R2BindingFileStore` (a
       Worker's R2 bucket binding), chosen by `get_file_store(request)` (`FILE_STORE_MODE`,
       `FILE_STORE_BINDING`, `FILES_DIR`); keys checked so a user's file name never becomes a path.
       Needed by Crewly's documents (02·2d), which keeps a `TEMPORARY` copy in
-      `crewly-api/src/core/files/` until this is on PyPI. The R2 adapter is unverified in a real
+      `crewly-api/src/core/files/` until it moves onto 1.1.1. The R2 adapter is unverified in a real
       Worker (written against the R2 binding API, tested with a fake bucket).
-- [ ] Review and publish **`wiltech-labs-auth` 1.0.2** (new, 2026-10-28, not committed): Clerk
+- [x] **`wiltech-labs-auth` 1.0.2** published (2026-11-05): Clerk
       invitations, `get_inviter(request)` giving a `ClerkInviter` (`POST /v1/invitations` with
       `notify` and `ignore_existing`, `CLERK_SECRET_KEY`) or, without a key, a `ManualInviter` that
       sends nothing; `InvitationError` carries Clerk's message. Needed by Crewly's pre-boarding
-      (03·3b), which keeps a `TEMPORARY` copy in `crewly-api/src/core/invitations/` until this is on
-      PyPI. Tested with `httpx.MockTransport`, not yet against Clerk itself.
+      (03·3b), which keeps a `TEMPORARY` copy in `crewly-api/src/core/invitations/` until it moves onto
+      1.0.2. Tested with `httpx.MockTransport`, not yet against Clerk itself.
 - [ ] `wiltech-labs-auth`: the module-level `asyncio.Lock` around the JWKS fetch is still there
       (`insurly-api` dropped it because it hung Cloudflare Workers, see Known drift). Decide
       before Crewly runs on Workers.
 
-- [ ] Publish in dependency order: **core → auth → ai** (tags `core-v0.1.0`,
-      `auth-v0.1.0`, `ai-v0.1.0`). Then run `uv lock` in `fastapi-template`: its
-      `uv.lock` is stale until core and auth are on PyPI, and the Dockerfile's
-      `uv sync --frozen` would install the old dependency set without complaint.
+- [x] Published in dependency order, core → auth → ai, as 1.0.1 (2026-10-13). Untagged: the
+      only tags are `rest-v1.0.0` and `core-v1.1.7`.
+- [ ] Run `uv lock` in `fastapi-template`: its `uv.lock` still pins only `wiltech-labs-rest`
+      1.0.0, with no core or auth, so the Dockerfile's `uv sync --frozen` installs the old
+      dependency set without complaint.
 - [ ] Switch `fastapi-ai` to core/auth/ai: delete `src/core/config/*`, `core/common/errors.py`,
       `metrics/status_router.py`, `core/security/*`, `core/ai/*`, `assistant/tools/tool.py`
       and the loop in `assistant_service.py`; import from the packages instead. Check the
       differences listed under *Known drift* first.
 - [ ] Verify in a real Python Worker (`pywrangler dev`): the D1 binding `batch()` (uses
-      `pyodide.ffi.to_js`) and bundling of the three packages.
+      `pyodide.ffi.to_js`; 1.1.7 fixes the "borrowed proxy" failure found there) and bundling
+      of the three packages.
 - [ ] Verify `VectorizeVectorStore` and `QdrantVectorStore` against live services (tests
       only check the documented REST request shapes with `httpx.MockTransport`).
 - [ ] Switch `fastapi-ai` to `wiltech-labs-rest>=1.0.0` (keeps `core/common/errors.py`,
@@ -161,7 +176,10 @@ is the master; other apps are brought in line with it later.
 - [ ] Check `fastapi-template` under Docker and `uv run pywrangler dev` (Cloudflare bundling
       of the PyPI package) — only the uvicorn/TestClient path has been verified so far.
 - [ ] Update `docs/PYTHON_APP_CONVENTIONS.md` (here and in `ai-conventions/python`) so
-      `core/common/` points at `wiltech_labs_rest` instead of local files.
+      `core/common/` points at `wiltech_labs_rest` instead of local files. Done here
+      (2026-12-06), along with `core/config/` → `wiltech_labs_core` and `core/security/` →
+      `wiltech_labs_auth`, as `fastapi-template` (no `src/core/`) does; `ai-conventions/python`
+      still has the old text.
 
 ## Later candidates (from the template's `core/`)
 

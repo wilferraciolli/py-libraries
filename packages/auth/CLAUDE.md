@@ -12,6 +12,7 @@ Ported from `fastapi-template`, which is the source of truth:
 | `authorization/authorization.py` | template `src/core/security/authorization.py`; the `user_detail_view` query moved behind `get_caller_lookup` / `CallerLookup` so apps can override it. `require_owner` is from `fastapi-ai` (the template has no equivalent) |
 | `api_keys/` | New: service-to-service keys |
 | `webhooks/` | New: Svix signature verification for Clerk webhooks |
+| `clerk/invitations.py` | New in 1.0.2, for Crewly's pre-boarding: `get_inviter` gives a `ClerkInviter` (`POST /v1/invitations`) with `CLERK_SECRET_KEY`, else a `ManualInviter` that sends nothing. Tested with `httpx.MockTransport`, not yet against Clerk |
 
 ## Rules
 

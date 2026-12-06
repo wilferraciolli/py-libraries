@@ -2,7 +2,8 @@
 
 Who is calling a Wiltech FastAPI app, and may they? Clerk JWT verification, the `Caller`
 with the roles **saved in the app's database**, `require_admin` / `require_owner`,
-**service API keys** for app-to-app calls, and **Clerk webhook** (Svix) verification.
+**service API keys** for app-to-app calls, **Clerk webhook** (Svix) verification, and
+**Clerk invitations** (`get_inviter`).
 
 Builds on [`wiltech-labs-core`](../core) (config, `Database`) and
 [`wiltech-labs-rest`](../rest) (`EmbeddedRef` for role options). Pure Python

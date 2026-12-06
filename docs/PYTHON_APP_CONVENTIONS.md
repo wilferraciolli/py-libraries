@@ -45,18 +45,8 @@ my-python-api/
 ├── src/
 │   ├── main.py                    # Plain FastAPI app for uvicorn/Docker; registers routers
 │   ├── entry.py                   # Optional Cloudflare Worker ASGI entrypoint
-│   ├── core/                      # Cross-cutting code. Never imports a domain package.
-│   │   ├── common/
-│   │   │   ├── api_response.py    # ApiResponse envelope + API_PREFIX
-│   │   │   ├── base_dto.py        # Link, LinkedResource, EmbeddedRef, FieldMetadata, Message
-│   │   │   └── serializers.py     # UTC date formatting
-│   │   ├── config/
-│   │   │   ├── config.py          # Runtime config from env / .env / Worker env
-│   │   │   └── database.py        # Database protocol, adapters, migration runner
-│   │   └── security/
-│   │       ├── auth.py            # Token verification -> AuthenticatedUser
-│   │       ├── authorization.py   # Caller, get_caller, require_admin
-│   │       └── roles.py           # UserRole, role labels/options
+│   ├── core/                      # Optional: the app's own cross-cutting code (see below).
+│   │                              # Never imports a domain package.
 │   ├── shared/                    # Data owned by several domains (e.g. settings)
 │   └── {domain}/                  # e.g. users/, todos/ — one package per bounded context
 │       ├── {domain}_router.py     # HTTP only
@@ -82,9 +72,19 @@ my-python-api/
 
 Rules:
 
-- `core/` holds only cross-cutting code and never imports a domain package.
-  When `core/` needs domain data (e.g. the caller's roles), read it through a
-  database view (see "Database views").
+- The cross-cutting code every app shares comes from the `wiltech-labs-*`
+  packages on PyPI, not local copies (`fastapi-template` has no `src/core/`):
+  - `wiltech_labs_rest`: `ApiResponse` and `API_PREFIX`, `Link`,
+    `LinkedResource`, `EmbeddedRef`, `FieldMetadata`, `Message`, UTC dates.
+  - `wiltech_labs_core`: runtime config (env / `.env` / Worker env), the
+    `Database` protocol, its adapters and the migration runner, errors, CORS,
+    health.
+  - `wiltech_labs_auth`: token verification, `Caller`, `get_caller`,
+    `require_admin`, `UserRole` and its options.
+- An app's own `core/` holds only cross-cutting code the packages don't, and
+  never imports a domain package. When cross-cutting code needs domain data
+  (e.g. the caller's roles), read it through a database view (see "Database
+  views").
 - `models.py` is only for database row models (`{Name}Model`). Request, DTO
   and Metadata classes, and the `{Name}Response` aliases, go in `schemas.py`
   (see "Model, Request, DTO and Response conventions").
@@ -657,8 +657,8 @@ Rules:
 
 ### Typed envelope: `ApiResponse`
 
-Build the envelope with the one generic class in
-`core/common/api_response.py`. Do not write per-resource `...Data` or
+Build the envelope with the one generic class, `ApiResponse` from
+`wiltech_labs_rest` (shown here for reference). Do not write per-resource `...Data` or
 `...Response` envelope classes, and do not return hand-built dicts.
 
 ```python
@@ -666,7 +666,7 @@ from typing import Dict, Generic, List, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.common.base_dto import Link
+from wiltech_labs_rest import Link
 
 DataT = TypeVar("DataT")
 MetadataT = TypeVar("MetadataT")
@@ -1024,11 +1024,11 @@ Unhelpful metadata:
 ```
 
 Option lists used by several resources are built in one place. For example,
-`role_options()` in `core/security/roles.py` builds the `roleIds` values with
+`role_options()` from `wiltech_labs_auth` builds the `roleIds` values with
 their display labels. Do not copy the labels into each service.
 
 Type metadata with a per-resource `{Resource}Metadata` class whose fields are
-the shared `FieldMetadata` from `core/common/base_dto.py`. Use `EmbeddedRef`
+the shared `FieldMetadata` from `wiltech_labs_rest`. Use `EmbeddedRef`
 (`{id, value}`) for each option in `values`:
 
 ```python
@@ -1185,7 +1185,7 @@ Add entries only when there is something useful for the client/user:
 ```
 
 Messages are typed: `Message(type=MessageType.INFO, value="...")` from
-`core/common/base_dto.py`. `MessageType` is one of:
+`wiltech_labs_rest`. `MessageType` is one of:
 
 - `INFO`
 - `WARNING`
@@ -1260,8 +1260,8 @@ Rules:
 - The repository converts rows to `Model` in one private helper
   (`_to_model`). The service converts `Model` to `DTO` in one method
   (`to_dto`), which is where links are added.
-- Put reusable building blocks in `core/common/base_dto.py`, not in a domain:
-  `Link`, `LinkedResource`, `EmbeddedRef`, `FieldMetadata`.
+- Take the reusable building blocks from `wiltech_labs_rest`, never redefine
+  them in a domain: `Link`, `LinkedResource`, `EmbeddedRef`, `FieldMetadata`.
 
 ```python
 from datetime import datetime
@@ -1270,7 +1270,7 @@ from typing import Optional
 
 from pydantic import BaseModel, field_serializer
 
-from core.common.base_dto import FieldMetadata, LinkedResource
+from wiltech_labs_rest import FieldMetadata, LinkedResource
 
 
 class TodoState(str, Enum):
@@ -1567,7 +1567,7 @@ must:
 14. Add Docker support when requested or when useful for local reproducibility.
 15. Add Cloudflare support only as an adapter/entrypoint, not as a dependency
     throughout the app.
-16. Put authentication and authorization in `core/security/`; guard write
+16. Take authentication and authorization from `wiltech_labs_auth`; guard write
     endpoints with `require_admin` and build links from the `Caller`.
 17. Keep `core/` free of domain imports; use a database view when `core/`
     needs domain data.
@@ -1692,18 +1692,19 @@ reason to use another naming standard:
 
 ## Authentication and authorization conventions
 
-Authentication (who is calling) and authorization (what they may do) live in
-`core/security/`:
+Authentication (who is calling) and authorization (what they may do) come from
+`wiltech_labs_auth`:
 
-| Piece | File | What it does |
-|---|---|---|
-| `get_authenticated_user` | `auth.py` | Verifies the Clerk token and returns `AuthenticatedUser`. `401` if missing or invalid. |
-| `Caller`, `get_caller` | `authorization.py` | The caller as our database sees them: `external_id`, `user_id` (None before their first `/me`), saved `role_ids`, `is_admin`. |
-| `require_admin` | `authorization.py` | Returns the `Caller`, or `403` unless their saved roles include `ADMIN`. |
-| `UserRole`, `role_options()` | `roles.py` | The role enum and the metadata option list with labels. |
+| Piece | What it does |
+|---|---|
+| `get_authenticated_user` | Verifies the Clerk token and returns `AuthenticatedUser`. `401` if missing or invalid. |
+| `Caller`, `get_caller` | The caller as our database sees them: `external_id`, `user_id` (None before their first `/me`), saved `role_ids`, `is_admin`. |
+| `require_admin` | Returns the `Caller`, or `403` unless their saved roles include `ADMIN`. |
+| `UserRole`, `role_options()` | The role enum and the metadata option list with labels. |
 
-`get_caller` reads `user_detail_view`, not the users repository, so
-`core/security` never imports the users domain.
+`get_caller` reads `user_detail_view`, not the users repository, so the
+package never imports the app's users domain (`get_caller_lookup` swaps the
+query).
 
 ### Where roles come from
 

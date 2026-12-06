@@ -3,7 +3,9 @@
 The runtime plumbing every Wiltech FastAPI app copies into `core/`: config that reads the
 Cloudflare Worker env or `.env`, the portable `Database` protocol (SQLite locally, D1 in a
 Worker, D1 over HTTP anywhere else), the `AppError` family, per-request CORS and a health
-router. See
+router; and the services an app calls from a Worker: file storage, email, Web Push, text in the
+reader's language, Excel workbooks, Turnstile, Queues, Stripe, and an httpx transport over the
+Worker's `fetch()`. See
 [`docs/PYTHON_APP_CONVENTIONS.md`](https://github.com/wilferraciolli/py-libraries/blob/main/docs/PYTHON_APP_CONVENTIONS.md).
 
 Pure Python. `aiosqlite` is an extra, so a Cloudflare Worker (D1 only) installs nothing it
@@ -104,7 +106,7 @@ import, without overriding anything already set.
 | `FileStore` | Protocol: `put(key, data, content_type)`, `get(key) -> StoredFile \| None`, `delete(key)` |
 | `LocalFileStore(root)`, `R2BindingFileStore(bucket)` | A folder (content type kept beside each file), and a Worker's R2 bucket binding |
 | `get_file_store(request)` | Chooses a store from `FILE_STORE_MODE` / bindings |
-| `StoredFile`, `check_key(key)` | A file read back (`key`, `data`, `content_type`, `size`); keys are slash-separated `[A-Za-z0-9._-]` segments, never `..`, so a user's file name never becomes a path |
+| `StoredFile`, `check_key(key)`, `DEFAULT_CONTENT_TYPE` | A file read back (`key`, `data`, `content_type`, `size`; `application/octet-stream` when none was given); keys are slash-separated `[A-Za-z0-9._-]` segments, never `..`, so a user's file name never becomes a path |
 | `EmailMessage(to, subject, html, text, reply_to=None, tags={}, idempotency_key=None)` | One email; `text` for clients that don't show HTML |
 | `EmailSender` | Protocol: `send(message)`, raising `UpstreamError` if the provider refuses it |
 | `get_email_sender(connection)` | Chooses a sender from `EMAIL_MODE`; `connection` is the request, or a cron job's object with a `scope` holding the Worker `env` |
@@ -120,10 +122,11 @@ import, without overriding anything already set.
 | `register_error_handlers(app)` | Maps `AppError` to its status code |
 | `EnvCORSMiddleware(app, default_origins="")`, `allowed_origins(scope, default="")` | CORS with origins read per request (fallback `default_origins`); unhandled errors still get CORS headers |
 | `health_router(checks=None, prefix="/health")`, `HealthCheck`, `database_check` | `GET /health`; 503 if any check fails |
+| `default_transport()`, `WorkersFetchTransport`, `in_worker()` | The httpx transport for a Python Worker (each request through the runtime's `fetch()`), or `None` anywhere else so httpx keeps its own; whether the code is running in a Worker |
 | `get_queue(request, binding="JOBS")`, `QueueBinding`, `InlineQueue`, `queued_messages(batch)`, `QueuedMessage`, `Queue`, `MAX_BATCH` | Cloudflare Queues: send a message per unit of work (at most 100 a call) and consume each in its own Worker invocation; None without the binding, so the app works in place; `InlineQueue` for tests |
-| `get_stripe(request)`, `StripeClient`, `StripeError`, `verify_stripe_event`, `StripeSignatureError`, `sign_stripe_payload`, `form_encode` | Stripe for an app selling a subscription, over httpx (it runs in a Worker): a hosted checkout, the customer portal, prices with their tiers, a subscription's quantities; a webhook trusted only with a fresh signature |
+| `get_stripe(request)`, `StripeClient`, `StripeError`, `verify_stripe_event`, `StripeSignatureError`, `sign_stripe_payload`, `form_encode`, `STRIPE_API_URL` | Stripe for an app selling a subscription, over httpx (it runs in a Worker): a hosted checkout, the customer portal, prices with their tiers, a subscription's quantities; a webhook trusted only with a fresh signature |
 | `get_turnstile(request)`, `Turnstile`, `CloudflareTurnstile`, `OpenTurnstile`, `TurnstileResult`, `client_ip(request)`, `TURNSTILE_VERIFY_URL` | Whether a form was sent by a person: Cloudflare Turnstile's siteverify with `TURNSTILE_SECRET_KEY`, failing closed; without it every form passes |
-| `t(template, **values)`, `Text(template, **values)`, `N_(sentence)`, `labels(mapping)` | A sentence in the request's language now; one kept to render later (`render(language)`); a constant marked for translation where it's shown; a fixed mapping whose labels are translated when read |
+| `t(template, **values)`, `Text(template, **values)`, `N_(sentence)`, `labels(mapping)` → `Labels` | A sentence in the request's language now; one kept to render later (`render(language)`); a constant marked for translation where it's shown; a fixed mapping whose labels are translated when read |
 | `add_translations(language, entries)`, `translate(sentence, language=None)`, `render(template, values, language=None)`, `catalogue(language)`, `supported_languages()`, `clear_translations()` | Catalogues: English sentence → translation, per language tag (`el-CY`); a missing entry stays English |
 | `xlsx_bytes(sheets)`, `Sheet(name, header, rows)`, `XLSX_MEDIA_TYPE` | An Excel workbook from rows, standard library only (runs in a Worker): numbers, dates and booleans typed, text never a formula, a bold, frozen header with filters |
 | `read_xlsx(data, max_rows=None)` | The first sheet of a workbook someone sent (an import template) as rows of text, standard library only; `ValueError` for anything that isn't one |

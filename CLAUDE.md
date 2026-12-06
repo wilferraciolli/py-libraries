@@ -11,7 +11,8 @@ the last project. The Python counterpart of `../ngx-libraries` (Angular,
 py-libraries/
 ├── packages/
 │   ├── rest/               # wiltech-labs-rest (import: wiltech_labs_rest) — see its own CLAUDE.md
-│   ├── core/               # wiltech-labs-core: config, database, errors, CORS, health
+│   ├── core/               # wiltech-labs-core: config, database, errors, CORS, health; files, email, Web Push,
+│   │                       #   i18n, xlsx, Turnstile, Queues, Stripe, Worker HTTP transport
 │   ├── auth/               # wiltech-labs-auth: Clerk JWT, Caller, require_admin/owner (needs core, rest)
 │   ├── ai/                 # wiltech-labs-ai: providers, LLM, embeddings, vector stores, agent (needs core)
 │   ├── holidays/           # wiltech-labs-holidays: locale → public holidays in the UI's shape (needs rest)
