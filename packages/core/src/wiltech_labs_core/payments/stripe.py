@@ -29,6 +29,7 @@ import httpx
 from starlette.requests import HTTPConnection
 
 from wiltech_labs_core.config import get_config
+from wiltech_labs_core.http_transport import default_transport
 
 STRIPE_API_URL = "https://api.stripe.com/v1"
 SIGNATURE_TOLERANCE_SECONDS = 300  # Stripe's own default: an older signed event is refused
@@ -90,7 +91,7 @@ class StripeClient:
         # Lists are indexed (`items[0][id]`), so every key is distinct and a mapping carries them.
         pairs = dict(form_encode(params or {}))
         try:
-            async with httpx.AsyncClient(transport=self.transport, timeout=self.timeout) as client:
+            async with httpx.AsyncClient(transport=self.transport or default_transport(), timeout=self.timeout) as client:
                 if method.upper() == "GET":
                     response = await client.get(f"{self.api_url}{path}", params=pairs, headers=headers)
                 else:

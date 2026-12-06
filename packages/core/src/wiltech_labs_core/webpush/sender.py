@@ -24,6 +24,7 @@ from starlette.requests import HTTPConnection
 
 from wiltech_labs_core.config import get_config
 from wiltech_labs_core.errors import UpstreamError
+from wiltech_labs_core.http_transport import default_transport
 from wiltech_labs_core.webpush.encryption import (
     AUTH_SECRET_BYTES,
     MAX_PUSH_PAYLOAD_BYTES,
@@ -170,7 +171,7 @@ class WebPushSender:
         if message.topic:
             headers["Topic"] = message.topic
         try:
-            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport or default_transport()) as client:
                 response = await client.post(subscription.endpoint, content=body, headers=headers)
         except httpx.HTTPError as error:
             raise UpstreamError(f"The push service could not be reached: {error}") from error

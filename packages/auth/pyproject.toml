@@ -1,6 +1,6 @@
 [project]
 name = "wiltech-labs-auth"
-version = "1.0.2"
+version = "1.0.3"
 description = "Authentication and authorization for Wiltech FastAPI apps: Clerk JWT verification, the Caller with saved roles, require_admin / require_owner, service API keys and Clerk webhook verification."
 readme = "README.md"
 license = "Apache-2.0"
@@ -16,7 +16,7 @@ dependencies = [
     "fastapi>=0.110",
     "httpx>=0.27",
     "pyjwt[crypto]>=2.8",
-    "wiltech-labs-core>=0.1.0",
+    "wiltech-labs-core>=1.1.7",
     "wiltech-labs-rest>=1.0.0",
 ]
 

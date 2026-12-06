@@ -282,7 +282,9 @@ class D1HttpDatabase:
     async def _query(self, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
         import httpx
 
-        async with httpx.AsyncClient(timeout=10, transport=self._transport) as client:
+        from wiltech_labs_core.http_transport import default_transport
+
+        async with httpx.AsyncClient(timeout=10, transport=self._transport or default_transport()) as client:
             response = await client.post(
                 self._url,
                 headers=self._headers,

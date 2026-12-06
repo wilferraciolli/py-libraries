@@ -121,3 +121,42 @@ async def test_openai_compatible_embeddings_keep_input_order():
 
     vectors = await embed_openai_compatible("k", "http://ollama:11434/v1", "bge-m3", ["a", "b"], httpx.MockTransport(handler))
     assert vectors == [[1.0, 0.0], [0.0, 1.0]]
+
+
+class _FetchReply:
+    def __init__(self, body: dict):
+        self.status, self.headers, self._body = 200, {"content-type": "application/json"}, json.dumps(body).encode()
+
+    async def bytes(self):
+        return self._body
+
+
+async def test_ai_clients_go_through_fetch_in_a_worker(monkeypatch):
+    """Built without a transport, as get_ai, get_tool_llm and get_embedder do, every client reaches
+    its provider through the Worker's fetch()."""
+    import sys
+
+    import wiltech_labs_core.http_transport as http_transport
+
+    calls = []
+
+    async def fetch(url, **options):
+        calls.append(url)
+        if "/ai/run/" in url:
+            return _FetchReply({"success": True, "result": {"response": "ok"}})
+        if url.endswith("/embeddings"):
+            return _FetchReply({"data": [{"index": 0, "embedding": [1, 0]}]})
+        return _FetchReply({"choices": [{"message": {"content": "hello back"}}]})
+
+    monkeypatch.setattr(http_transport, "in_worker", lambda: True)
+    monkeypatch.setitem(sys.modules, "workers", SimpleNamespace(fetch=fetch))
+
+    assert await AiHttpAdapter("acc", "tok").run("@cf/meta/llama", {"prompt": "x"}) == {"response": "ok"}
+    assert await OpenAICompatibleChatAdapter("k", "https://api.groq.com/openai/v1").run(
+        "m", {"messages": [{"role": "user", "content": "hello"}]}) == {"response": "hello back"}
+    assert await embed_openai_compatible("k", "http://ollama:11434/v1", "bge-m3", ["a"]) == [[1.0, 0.0]]
+    assert calls == [
+        "https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/meta/llama",
+        "https://api.groq.com/openai/v1/chat/completions",
+        "http://ollama:11434/v1/embeddings",
+    ]

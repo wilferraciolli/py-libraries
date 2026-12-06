@@ -19,6 +19,9 @@ ported. Chats can move to `DatabaseVectorStore(db, "chat_message")`, with a back
 ## Rules
 
 - No `openai` / vendor SDKs: plain `httpx`, with an injectable `transport` for tests.
+- Every outbound httpx client is built with `transport=<the injected one> or default_transport()`,
+  so it works in a Cloudflare Python Worker without the app passing anything; tests still inject
+  an `httpx.MockTransport`.
 - Every vector query filters by scope. Never add a query method without it.
 - Tool handlers get `user_id` from the server. The agent never passes model-supplied ids
   through as identity.

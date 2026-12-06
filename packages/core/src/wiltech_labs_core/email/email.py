@@ -15,6 +15,7 @@ from starlette.requests import HTTPConnection
 
 from wiltech_labs_core.config import get_config
 from wiltech_labs_core.errors import UpstreamError
+from wiltech_labs_core.http_transport import default_transport
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,7 @@ class ResendEmailSender:
         if message.idempotency_key:
             headers["Idempotency-Key"] = message.idempotency_key
         try:
-            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport or default_transport()) as client:
                 response = await client.post(RESEND_URL, json=body, headers=headers)
         except httpx.HTTPError as error:
             raise UpstreamError(f"Resend could not be reached: {error}") from error

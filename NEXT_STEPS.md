@@ -57,11 +57,16 @@ is the master; other apps are brought in line with it later.
       failed with "SSL is not supported in Pyodide"), verified under `pywrangler dev`. Tagged
       `core-v1.1.7`, the first core tag.
 
-- [ ] Make core's own HTTP clients work in a Worker by default. `get_email_sender`,
-      `get_push_sender`, `get_turnstile` and `get_stripe` build `ResendEmailSender`,
-      `WebPushSender`, `CloudflareTurnstile` and `StripeClient` without a `transport`, and auth's
-      JWKS fetch takes none, so in a Python Worker they use httpx's socket transport and fail as
-      1.1.6 found. Default them to `default_transport()`.
+- [ ] Publish **`wiltech-labs-core` 1.1.8**, then **`wiltech-labs-auth` 1.0.3** and
+      **`wiltech-labs-ai` 1.0.3** (built 2026-12-06): every outbound httpx client in the three
+      packages uses `transport or default_transport()`, so it reaches the network through the
+      Worker's `fetch()` without the app passing a transport. Before, `get_email_sender`,
+      `get_push_sender`, `get_turnstile`, `get_stripe`, auth's JWKS fetch and `ClerkInviter`, and
+      ai's Groq / Workers AI REST / embeddings / Vectorize / Qdrant clients used httpx's socket
+      transport and failed in a Python Worker with "SSL is not supported in Pyodide". Outside a
+      Worker nothing changes. auth and ai now require `wiltech-labs-core>=1.1.7` (the first with
+      `default_transport`). One test per package fakes a Worker's `fetch()`; not yet run in a
+      real Worker.
 
 - [x] **`wiltech-labs-core` 1.1.5** published (2026-11-25):
       `read_xlsx(data, max_rows=None)`, the first sheet of a workbook someone sends, as rows of text

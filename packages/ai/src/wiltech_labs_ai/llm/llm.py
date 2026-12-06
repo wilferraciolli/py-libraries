@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Protocol
 import httpx
 from starlette.requests import HTTPConnection
 
-from wiltech_labs_core import NotConfiguredError, UpstreamError, get_config
+from wiltech_labs_core import NotConfiguredError, UpstreamError, default_transport, get_config
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ async def chat_completion(
     Raises UpstreamError (502) on an error status or an empty reply. The
     provider's error body goes to the log, not to the API client.
     """
-    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=transport) as client:
+    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=transport or default_transport()) as client:
         response = await client.post(
             f"{base_url.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {api_key}"},

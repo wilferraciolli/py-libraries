@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -185,3 +186,29 @@ async def test_agent_reports_bad_tools_back_to_the_model_and_stops_at_the_step_l
 
     assert not result.completed and result.answer == STEP_LIMIT_ANSWER
     assert result.tool_calls[0].result == {"error": "unknown tool 'nope'"}
+
+
+async def test_vector_stores_go_through_fetch_in_a_worker(monkeypatch):
+    import sys
+
+    import wiltech_labs_core.http_transport as http_transport
+
+    calls = []
+
+    class Reply:
+        status, headers = 200, {"content-type": "application/json"}
+
+        async def bytes(self):
+            return b'{"success": true, "result": {"exists": true}}'
+
+    async def fetch(url, **options):
+        calls.append(url)
+        return Reply()
+
+    monkeypatch.setattr(http_transport, "in_worker", lambda: True)
+    monkeypatch.setitem(sys.modules, "workers", SimpleNamespace(fetch=fetch))
+
+    await VectorizeVectorStore("acc", "tok", "app-vectors", "todo").delete(["t1"])
+    await QdrantVectorStore("http://qdrant:6333/", "vectors", "todo").ensure_collection(768)
+    assert calls[0].startswith("https://api.cloudflare.com/client/v4/accounts/acc/vectorize/")
+    assert calls[1].startswith("http://qdrant:6333/collections/vectors")

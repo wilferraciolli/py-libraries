@@ -41,6 +41,9 @@ rename it when it switches.
 
 ## Rules
 
+- Every outbound httpx client is built with `transport=<the injected one> or default_transport()`,
+  so it works in a Cloudflare Python Worker without the app passing anything; tests still inject
+  an `httpx.MockTransport`.
 - Keep it loadable in a Cloudflare Python Worker: `aiosqlite` only behind the `sqlite`
   extra and imported lazily; no native dependencies. The one exception is `cryptography`,
   behind the `webpush` extra and imported only when a push is encrypted or signed: Pyodide

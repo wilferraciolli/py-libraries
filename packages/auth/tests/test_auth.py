@@ -230,3 +230,37 @@ def test_clerk_webhook_dependency(monkeypatch):
     client = TestClient(app)
     assert client.post("/webhooks/clerk", content=body, headers=sign(body)).json() == {"type": "user.deleted"}
     assert client.post("/webhooks/clerk", content=body, headers={"svix-id": "x"}).status_code == 400
+
+
+class _FetchReply:
+    def __init__(self, body: bytes):
+        self.status, self.headers, self._body = 200, {"content-type": "application/json"}, body
+
+    async def bytes(self):
+        return self._body
+
+
+async def test_clerk_calls_go_through_fetch_in_a_worker(monkeypatch):
+    """The JWKS fetch and invitations use the Worker's fetch(): httpx's own transport can't open
+    sockets in Pyodide."""
+    import sys
+    from types import SimpleNamespace
+
+    import wiltech_labs_core.http_transport as http_transport
+    from wiltech_labs_auth import ClerkInviter
+
+    calls = []
+
+    async def fetch(url, **options):
+        calls.append(url)
+        if url == JWKS_URL:
+            return _FetchReply(b'{"keys": []}')
+        return _FetchReply(b'{"id": "inv_1", "email_address": "nina@example.com", "status": "pending"}')
+
+    monkeypatch.setattr(http_transport, "in_worker", lambda: True)
+    monkeypatch.setitem(sys.modules, "workers", SimpleNamespace(fetch=fetch))
+    monkeypatch.setattr(clerk_auth, "_jwks_cache", {})
+
+    assert await clerk_auth._get_jwks(JWKS_URL) == {"keys": []}
+    assert (await ClerkInviter("sk_test_1").invite("nina@example.com")).id == "inv_1"
+    assert calls[0] == JWKS_URL and calls[1].endswith("/invitations")

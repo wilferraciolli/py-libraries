@@ -17,6 +17,7 @@ import httpx
 from starlette.requests import HTTPConnection
 
 from wiltech_labs_core.config import get_config
+from wiltech_labs_core.http_transport import default_transport
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ class CloudflareTurnstile:
         if remote_ip:
             form["remoteip"] = remote_ip
         try:
-            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport or default_transport()) as client:
                 response = await client.post(TURNSTILE_VERIFY_URL, data=form)
             body = response.json() if response.status_code < 300 else None
         except (httpx.HTTPError, ValueError) as error:

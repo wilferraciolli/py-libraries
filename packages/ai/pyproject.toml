@@ -1,6 +1,6 @@
 [project]
 name = "wiltech-labs-ai"
-version = "1.0.2"
+version = "1.0.3"
 description = "AI building blocks for Wiltech FastAPI apps: Workers AI / Groq / Ollama behind one protocol with fallback between them, OpenAI-compatible tool calling over httpx, embeddings, portable vector stores (database, Vectorize, Qdrant), hybrid-search fusion and a tool-calling agent loop."
 readme = "README.md"
 license = "Apache-2.0"
@@ -14,7 +14,7 @@ classifiers = [
 ]
 dependencies = [
     "httpx>=0.27",
-    "wiltech-labs-core>=0.1.0",
+    "wiltech-labs-core>=1.1.7",
 ]
 
 [project.urls]

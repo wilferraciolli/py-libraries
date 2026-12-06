@@ -4,6 +4,7 @@ from typing import Any, Optional, Sequence
 import httpx
 
 from wiltech_labs_ai.vectors.vector_store import VectorMatch, VectorRecord, chunked
+from wiltech_labs_core import default_transport
 
 ID_BATCH = 256
 
@@ -40,7 +41,7 @@ class QdrantVectorStore:
         return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.namespace}:{resource_id}"))
 
     async def _request(self, method: str, path: str, body: Optional[dict] = None) -> Any:
-        async with httpx.AsyncClient(timeout=30, transport=self._transport) as client:
+        async with httpx.AsyncClient(timeout=30, transport=self._transport or default_transport()) as client:
             response = await client.request(
                 method, f"{self._base_url}/collections/{self.collection}{path}", headers=self._headers, json=body
             )

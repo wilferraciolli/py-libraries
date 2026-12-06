@@ -4,6 +4,7 @@ from typing import Any, Optional, Sequence
 import httpx
 
 from wiltech_labs_ai.vectors.vector_store import VectorMatch, VectorRecord, chunked
+from wiltech_labs_core import default_transport
 
 # Vectorize caps topK at 100 when values and full metadata aren't returned.
 MAX_TOP_K = 100
@@ -51,7 +52,7 @@ class VectorizeVectorStore:
 
     async def _post(self, path: str, extra_headers: Optional[dict[str, str]] = None, **kwargs: Any) -> Any:
         headers = {**self._headers, **(extra_headers or {})}
-        async with httpx.AsyncClient(timeout=30, transport=self._transport) as client:
+        async with httpx.AsyncClient(timeout=30, transport=self._transport or default_transport()) as client:
             response = await client.post(f"{self._base_url}/{path}", headers=headers, **kwargs)
             response.raise_for_status()
         body = response.json()

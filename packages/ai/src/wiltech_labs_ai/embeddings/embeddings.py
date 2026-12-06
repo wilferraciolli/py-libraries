@@ -4,7 +4,7 @@ import httpx
 from starlette.requests import HTTPConnection
 
 from wiltech_labs_ai.providers.ai import AI, DEFAULT_LOCAL_API_KEY, DEFAULT_LOCAL_BASE_URL, get_ai
-from wiltech_labs_core import UpstreamError, get_config
+from wiltech_labs_core import UpstreamError, default_transport, get_config
 
 # English only, 768 dimensions. For Greek / Portuguese text use a multilingual
 # model such as @cf/baai/bge-m3 (1024 dimensions) — and reindex, since
@@ -49,7 +49,7 @@ async def embed_openai_compatible(
     """
     vectors: list[list[float]] = []
 
-    async with httpx.AsyncClient(timeout=60, transport=transport) as client:
+    async with httpx.AsyncClient(timeout=60, transport=transport or default_transport()) as client:
         for start in range(0, len(texts), BATCH_SIZE):
             batch = [text[:MAX_EMBED_CHARS] for text in texts[start : start + BATCH_SIZE]]
             response = await client.post(

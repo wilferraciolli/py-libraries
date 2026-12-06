@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError, PyJWK
 
-from wiltech_labs_core import get_config
+from wiltech_labs_core import default_transport, get_config
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ async def _get_jwks(jwks_url: str, force_refresh: bool = False) -> dict[str, Any
         if not force_refresh and cached and cached[0] > monotonic():
             return cached[1]
 
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, transport=default_transport()) as client:
             response = await client.get(jwks_url)
             response.raise_for_status()
 

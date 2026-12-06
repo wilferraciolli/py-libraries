@@ -11,7 +11,7 @@ from typing import Any, Optional, Protocol
 import httpx
 from starlette.requests import HTTPConnection
 
-from wiltech_labs_core import get_config
+from wiltech_labs_core import default_transport, get_config
 
 CLERK_API_URL = "https://api.clerk.com/v1"
 
@@ -53,7 +53,7 @@ class ClerkInviter:
         if public_metadata:
             body["public_metadata"] = public_metadata
         try:
-            async with httpx.AsyncClient(transport=self.transport, timeout=self.timeout) as client:
+            async with httpx.AsyncClient(transport=self.transport or default_transport(), timeout=self.timeout) as client:
                 response = await client.post(
                     f"{self.api_url}/invitations", json=body,
                     headers={"Authorization": f"Bearer {self.secret_key}"},

@@ -4,7 +4,7 @@ from typing import Any, Literal, Optional, Protocol
 import httpx
 from starlette.requests import HTTPConnection
 
-from wiltech_labs_core import NotConfiguredError, UpstreamError, get_config
+from wiltech_labs_core import NotConfiguredError, UpstreamError, default_transport, get_config
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class AiHttpAdapter:
         self._transport = transport  # tests pass an httpx.MockTransport
 
     async def run(self, model: str, inputs: dict[str, Any]) -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=30, transport=self._transport) as client:
+        async with httpx.AsyncClient(timeout=30, transport=self._transport or default_transport()) as client:
             response = await client.post(
                 f"{self._base_url}/{model}",
                 headers=self._headers,

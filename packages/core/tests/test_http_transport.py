@@ -1,10 +1,29 @@
 import asyncio
+import sys
 from email.message import Message
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from wiltech_labs_core import WorkersFetchTransport, default_transport, in_worker
+import wiltech_labs_core.http_transport as http_transport
+from wiltech_labs_core import (
+    STRIPE_API_URL,
+    TURNSTILE_VERIFY_URL,
+    CloudflareTurnstile,
+    D1HttpDatabase,
+    EmailMessage,
+    PushMessage,
+    PushSubscription,
+    ResendEmailSender,
+    StripeClient,
+    WebPushSender,
+    WorkersFetchTransport,
+    default_transport,
+    generate_vapid_keys,
+    in_worker,
+    new_browser_keys,
+)
 
 
 class FakeFetchResponse:
@@ -93,3 +112,44 @@ async def test_fetch_failure_becomes_a_connect_error():
 def test_default_transport_is_httpx_own_outside_a_worker():
     assert not in_worker()
     assert default_transport() is None
+
+
+@pytest.fixture
+def in_a_worker(monkeypatch):
+    """Pretend to be a Python Worker: `workers.fetch` records each URL and answers with `reply`."""
+    calls, reply = [], {"status": 200, "body": b"{}"}
+
+    async def fetch(url, **options):
+        calls.append(url)
+        return FakeFetchResponse(reply["status"], [("Content-Type", "application/json")], reply["body"])
+
+    monkeypatch.setattr(http_transport, "in_worker", lambda: True)
+    monkeypatch.setitem(sys.modules, "workers", SimpleNamespace(fetch=fetch))
+    return calls, reply
+
+
+async def test_core_clients_go_through_fetch_in_a_worker(in_a_worker):
+    """Built without a transport, as get_turnstile, get_stripe, get_email_sender, get_push_sender and
+    get_database do, every client still reaches the network through the Worker's fetch()."""
+    calls, reply = in_a_worker
+
+    reply["body"] = b'{"success": true}'
+    assert (await CloudflareTurnstile("0x-secret").verify("token-1")).success
+    reply["body"] = b'{"id": "price_1"}'
+    await StripeClient("sk_test_123").get_price("price_1")
+    reply["body"] = b'{"id": "email-1"}'
+    await ResendEmailSender("re_x", "hi@example.com").send(
+        EmailMessage(to=("eleni@example.com",), subject="Hi", html="<p>Hi</p>", text="Hi"))
+    reply["body"] = b'{"success": true, "result": [{"results": [{"id": "1"}]}]}'
+    assert await D1HttpDatabase("acc", "dbid", "token").fetch_one("SELECT 1") == {"id": "1"}
+    reply["status"], reply["body"] = 201, b""
+    browser = new_browser_keys()
+    await WebPushSender(generate_vapid_keys(), "mailto:support@example.com").send(
+        PushSubscription(endpoint="https://fcm.googleapis.com/fcm/send/abc123", p256dh=browser.p256dh, auth=browser.auth),
+        PushMessage({"title": "Hi"}))
+
+    assert calls[0] == TURNSTILE_VERIFY_URL
+    assert calls[1].startswith(STRIPE_API_URL)
+    assert calls[2] == "https://api.resend.com/emails"
+    assert calls[3] == "https://api.cloudflare.com/client/v4/accounts/acc/d1/database/dbid/query"
+    assert calls[4] == "https://fcm.googleapis.com/fcm/send/abc123"

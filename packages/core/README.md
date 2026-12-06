@@ -314,6 +314,10 @@ streaming and httpx's error types all behave the same. Everywhere else it
 returns `None`, so uvicorn, Docker and tests keep httpx's own transport.
 `in_worker()` tells you which one you're in.
 
+From 1.1.8 the package's own clients (Resend, Web Push, Turnstile, Stripe, D1 over HTTP), and those
+in `wiltech-labs-auth` 1.0.3 and `wiltech-labs-ai` 1.0.3, use it on their own: an app passes a
+`transport` only in tests.
+
 ## Development
 
 ```bash
