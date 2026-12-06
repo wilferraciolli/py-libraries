@@ -11,6 +11,7 @@ This module is the entire public surface — import from `wiltech_labs_core`,
 not from its sub-packages.
 """
 from wiltech_labs_core.config import get_binding, get_config, load_dotenv
+from wiltech_labs_core.http_transport import WorkersFetchTransport, default_transport, in_worker
 from wiltech_labs_core.database import (
     D1_MAX_PARAMS,
     D1BindingDatabase,
@@ -116,6 +117,9 @@ from wiltech_labs_core.web import (
 )
 
 __all__ = [
+    "WorkersFetchTransport",
+    "default_transport",
+    "in_worker",
     "TURNSTILE_VERIFY_URL",
     "CloudflareTurnstile",
     "OpenTurnstile",

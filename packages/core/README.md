@@ -241,6 +241,25 @@ request's language, without Pydantic's "Value error, " in front.
 | `D1BindingDatabase` | Yes, D1 `batch()` |
 | `D1HttpDatabase` | **No**: one request per statement, in order |
 
+### Outbound HTTP in a Worker
+
+httpx's normal transport opens sockets, which Pyodide can't do, so in a
+Cloudflare Python Worker every request fails with "SSL is not supported in
+Pyodide". Pass `default_transport()` to the client:
+
+```python
+from wiltech_labs_core import default_transport
+
+async with httpx.AsyncClient(transport=default_transport()) as client:
+    ...
+```
+
+Inside a Worker it returns `WorkersFetchTransport`, which sends each request
+through the runtime's `fetch()`. Timeouts, redirects (`follow_redirects`),
+streaming and httpx's error types all behave the same. Everywhere else it
+returns `None`, so uvicorn, Docker and tests keep httpx's own transport.
+`in_worker()` tells you which one you're in.
+
 ## Development
 
 ```bash
