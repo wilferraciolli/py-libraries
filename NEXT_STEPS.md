@@ -57,8 +57,9 @@ is the master; other apps are brought in line with it later.
       failed with "SSL is not supported in Pyodide"), verified under `pywrangler dev`. Tagged
       `core-v1.1.7`, the first core tag.
 
-- [ ] Publish **`wiltech-labs-core` 1.1.8**, then **`wiltech-labs-auth` 1.0.3** and
-      **`wiltech-labs-ai` 1.0.3** (built 2026-12-06): every outbound httpx client in the three
+- [ ] **`wiltech-labs-core` 1.1.8** and **`wiltech-labs-auth` 1.0.3** published (2026-12-06,
+      tagged); **`wiltech-labs-ai` 1.0.3** built but not yet on PyPI (tag `ai-v1.0.3` once it
+      is): every outbound httpx client in the three
       packages uses `transport or default_transport()`, so it reaches the network through the
       Worker's `fetch()` without the app passing a transport. Before, `get_email_sender`,
       `get_push_sender`, `get_turnstile`, `get_stripe`, auth's JWKS fetch and `ClerkInviter`, and
