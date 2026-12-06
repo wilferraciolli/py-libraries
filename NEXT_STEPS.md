@@ -37,7 +37,7 @@ is the master; other apps are brought in line with it later.
 
 ## Next
 
-- [ ] Review and publish **`wiltech-labs-core` 1.1.7** (drafted 2026-11-26, committed 2026-12-06):
+- [x] **`wiltech-labs-core` 1.1.7** published (2026-12-06):
       `wiltech_labs_core.payments`: Stripe over httpx, so it runs in a Worker (Stripe's SDK
       doesn't). `get_stripe(request)` with `STRIPE_SECRET_KEY` (None without), `StripeClient`
       (`create_customer`, `create_checkout_session` for a subscription, `create_portal_session`,
