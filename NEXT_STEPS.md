@@ -175,11 +175,10 @@ is the master; other apps are brought in line with it later.
       `@wiltech-labs/ngx-api-client` so the Angular side can read them.
 - [ ] Check `fastapi-template` under Docker and `uv run pywrangler dev` (Cloudflare bundling
       of the PyPI package) — only the uvicorn/TestClient path has been verified so far.
-- [ ] Update `docs/PYTHON_APP_CONVENTIONS.md` (here and in `ai-conventions/python`) so
-      `core/common/` points at `wiltech_labs_rest` instead of local files. Done here
-      (2026-12-06), along with `core/config/` → `wiltech_labs_core` and `core/security/` →
-      `wiltech_labs_auth`, as `fastapi-template` (no `src/core/`) does; `ai-conventions/python`
-      still has the old text.
+- [x] `docs/PYTHON_APP_CONVENTIONS.md` points at the packages instead of app-local `core/`
+      files. It is a copy of `ai-conventions/python/PYTHON_APP_CONVENTIONS.md`, the source of
+      truth, which had already made that change; synced 2026-12-06. Edit it there, then copy it
+      here.
 
 ## Later candidates (from the template's `core/`)
 

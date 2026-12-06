@@ -19,7 +19,8 @@ py-libraries/
 │   └── organization/       # wiltech-labs-organization: org structure rules + org chart items (needs rest)
 ├── docs/
 │   ├── PYTHON_APP_CONVENTIONS.md   # conventions every consuming FastAPI app follows — the
-│   │                               # contract these packages meet
+│   │                               # contract these packages meet (a copy: edit it in
+│   │                               # ../ai-conventions/python/, the source of truth)
 │   └── PUBLISHING.md       # build, release to PyPI, and consume in an app
 ├── NEXT_STEPS.md           # roadmap: what is still to be extracted, and in what order
 ├── pyproject.toml          # uv workspace root (members: packages/*); not a package itself
@@ -31,7 +32,7 @@ py-libraries/
 | Area | Decision |
 |---|---|
 | Source of truth | `../PythonTutorials/Tutorials/fastapi-template` is the master app. Code is ported from there as-is; if another app (fastapi-ai, insurly-api, resource-management-api) differs, the template wins and the user reconciles the other app later. Don't pull another app's variant in without asking. |
-| Conventions | Every package meets `docs/PYTHON_APP_CONVENTIONS.md`. Change the doc and the package together when a rule needs to move. |
+| Conventions | Every package meets `docs/PYTHON_APP_CONVENTIONS.md`. Change the doc and the package together when a rule needs to move. The doc's source of truth is `../ai-conventions/python/PYTHON_APP_CONVENTIONS.md`: edit it there, then copy it here unchanged. |
 | Naming | Distribution `wiltech-labs-<name>` (PyPI has no scopes; mirrors npm `@wiltech-labs`), import package `wiltech_labs_<name>`, folder `packages/<name>/`. |
 | Tooling | `uv` workspace, `hatchling` build backend, `src/` layout, `pytest`. Python `>=3.13` (same as the apps). |
 | Dependencies | As few as possible. `wiltech-labs-rest` depends only on `pydantic` — no FastAPI import — so it's usable in every layer. Optional backends (e.g. `aiosqlite`) go behind extras and lazy imports, so Cloudflare Workers can still load the package. |
