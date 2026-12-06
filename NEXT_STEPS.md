@@ -65,8 +65,17 @@ is the master; other apps are brought in line with it later.
       ai's Groq / Workers AI REST / embeddings / Vectorize / Qdrant clients used httpx's socket
       transport and failed in a Python Worker with "SSL is not supported in Pyodide". Outside a
       Worker nothing changes. auth and ai now require `wiltech-labs-core>=1.1.7` (the first with
-      `default_transport`). One test per package fakes a Worker's `fetch()`; not yet run in a
-      real Worker.
+      `default_transport`). One test per package fakes a Worker's `fetch()`. Under `pywrangler
+      dev`, `fastapi-template`'s Clerk JWKS fetch now works: a token with an unknown `kid` gets
+      401, which needs the JWKS downloaded twice, where a failed fetch would be 503.
+
+- [x] Apps moved onto core 1.1.8 / auth 1.0.3 / ai 1.0.3 (2026-12-06, minimums raised and
+      re-locked, not committed in the apps' repos): `fastapi-template`, `fastapi-ai`,
+      `ai-content-generator-api` (45 tests pass) and `crewly-api` (also `pylock.toml`; its 6
+      failing tests fail the same on core 1.1.5, so they come from work in progress there).
+      `counterly-api` and `jobly-api` have no `uv.lock`: minimums raised only. `fastapi-ai`'s
+      `test_a_deleted_user_drops_out_of_the_tags` fails since core 1.1.0 turned on SQLite foreign
+      keys: it deletes a user that other rows still reference, which D1 refuses too.
 
 - [x] **`wiltech-labs-core` 1.1.5** published (2026-11-25):
       `read_xlsx(data, max_rows=None)`, the first sheet of a workbook someone sends, as rows of text
@@ -162,16 +171,16 @@ is the master; other apps are brought in line with it later.
 
 - [x] Published in dependency order, core → auth → ai, as 1.0.1 (2026-10-13). Untagged: the
       only tags are `rest-v1.0.0` and `core-v1.1.7`.
-- [ ] Run `uv lock` in `fastapi-template`: its `uv.lock` still pins only `wiltech-labs-rest`
-      1.0.0, with no core or auth, so the Dockerfile's `uv sync --frozen` installs the old
-      dependency set without complaint.
+- [x] `fastapi-template`'s `uv.lock` locks core 1.1.8 and auth 1.0.3 (2026-12-06); it had only
+      `wiltech-labs-rest` 1.0.0, so the Dockerfile's `uv sync --frozen` installed the old set.
 - [ ] Switch `fastapi-ai` to core/auth/ai: delete `src/core/config/*`, `core/common/errors.py`,
       `metrics/status_router.py`, `core/security/*`, `core/ai/*`, `assistant/tools/tool.py`
       and the loop in `assistant_service.py`; import from the packages instead. Check the
       differences listed under *Known drift* first.
 - [ ] Verify in a real Python Worker (`pywrangler dev`): the D1 binding `batch()` (uses
       `pyodide.ffi.to_js`; 1.1.7 fixes the "borrowed proxy" failure found there) and bundling
-      of the three packages.
+      of the three packages. Bundling of core + auth is checked (`fastapi-template`, 2026-12-06);
+      `batch()` and ai are not.
 - [ ] Verify `VectorizeVectorStore` and `QdrantVectorStore` against live services (tests
       only check the documented REST request shapes with `httpx.MockTransport`).
 - [ ] Switch `fastapi-ai` to `wiltech-labs-rest>=1.0.0` (keeps `core/common/errors.py`,
