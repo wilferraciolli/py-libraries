@@ -22,7 +22,7 @@ New code, not in the template. Each was written while building Crewly (`crewly-a
 
 | Here | Since | For |
 |---|---|---|
-| `files/` | 1.1.1 | Documents. `R2BindingFileStore` is tested with a fake bucket, not a real Worker |
+| `files/` | 1.1.1 | Documents. `R2BindingFileStore` is tested with a fake bucket, not a real Worker. 1.1.9 added `PrefixedFileStore` (`FILE_STORE_PREFIX`), so apps sharing a bucket (eCards in `wiltech-storage`) each keep to their own folder |
 | `database/bulk.py` | 1.1.2 | `insert_statements`: the people import in a few dozen statements |
 | `email/` | 1.1.2 | Notifications by email: Resend over HTTPS, since a Worker can't open SMTP |
 | `webpush/` | 1.1.3 | Push notifications (RFC 8291 / 8292); matches RFC 8291 Appendix A byte for byte |

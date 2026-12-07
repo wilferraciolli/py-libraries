@@ -75,6 +75,7 @@ await db.batch([
 | `FILE_STORE_MODE` | `get_file_store` | `r2_binding` if the binding exists, else `local` |
 | `FILE_STORE_BINDING` | r2_binding | `FILES` (the R2 bucket binding's name in `wrangler.jsonc`) |
 | `FILES_DIR` | local | `./files` |
+| `FILE_STORE_PREFIX` | both modes: the app's folder in a store several apps share (`e-cards`) | none: keys as they are |
 | `EMAIL_MODE` | `get_email_sender` | `log` (`resend` sends) |
 | `RESEND_API_KEY` | resend (a secret: `npx wrangler secret put RESEND_API_KEY`) | — |
 | `EMAIL_FROM`, `EMAIL_FROM_NAME` | resend: the sender, on a domain verified at Resend | —, none |
@@ -105,7 +106,8 @@ import, without overriding anything already set.
 | `migrations_dir()` | The migrations folder, or a `RuntimeError` if it's missing |
 | `FileStore` | Protocol: `put(key, data, content_type)`, `get(key) -> StoredFile \| None`, `delete(key)` |
 | `LocalFileStore(root)`, `R2BindingFileStore(bucket)` | A folder (content type kept beside each file), and a Worker's R2 bucket binding |
-| `get_file_store(request)` | Chooses a store from `FILE_STORE_MODE` / bindings |
+| `get_file_store(request)` | Chooses a store from `FILE_STORE_MODE` / bindings, kept to `FILE_STORE_PREFIX`'s folder when set |
+| `PrefixedFileStore(store, prefix)` | Another store kept to one folder: every key goes under `<prefix>/`, and none can reach outside it |
 | `StoredFile`, `check_key(key)`, `DEFAULT_CONTENT_TYPE` | A file read back (`key`, `data`, `content_type`, `size`; `application/octet-stream` when none was given); keys are slash-separated `[A-Za-z0-9._-]` segments, never `..`, so a user's file name never becomes a path |
 | `EmailMessage(to, subject, html, text, reply_to=None, tags={}, idempotency_key=None)` | One email; `text` for clients that don't show HTML |
 | `EmailSender` | Protocol: `send(message)`, raising `UpstreamError` if the provider refuses it |
@@ -164,6 +166,13 @@ found = await store.get(f"documents/{org_id}/{document_id}")  # StoredFile or No
 Keys are the app's own; keep the user's file name in the database. Files are held in memory
 whole: fine for documents and images, not for video. On Cloudflare add an R2 bucket binding
 (`"r2_buckets": [{"binding": "FILES", "bucket_name": "..."}]`); locally files land in `FILES_DIR`.
+
+Several apps can share one bucket, each in its own folder: set `FILE_STORE_PREFIX` (`e-cards`) in
+the app's `wrangler.jsonc` vars. The app keeps writing its short keys (`media/<id>.png`, what it
+saves in its database) and the store puts them under `e-cards/`. A key can't hold `..` or start
+with `/`, so the app can't read, write or delete another app's files. Cloudflare can't enforce
+this: a binding opens the whole bucket. Set the prefix before the first upload, since files saved
+without it stay outside the folder.
 
 ### Email
 

@@ -146,6 +146,38 @@ class R2BindingFileStore:
         await self._bucket.delete(check_key(key))
 
 
+class PrefixedFileStore:
+    """
+    Another store, kept to one folder: every key the app passes goes under `<prefix>/`.
+
+    For a bucket several apps share (`FILE_STORE_PREFIX`): each app reads, writes and deletes only
+    inside its own folder, and since a key can't hold `..` or start with `/` (check_key), it can't
+    name a file outside it. The app's keys stay short (`media/<id>.png`) and are what it saves, so
+    moving it to another folder or bucket changes no saved key.
+    """
+
+    def __init__(self, store: FileStore, prefix: str) -> None:
+        self._store = store
+        self._prefix = check_key(prefix.strip("/"))
+
+    @property
+    def prefix(self) -> str:
+        return self._prefix
+
+    def _key(self, key: str) -> str:
+        return f"{self._prefix}/{check_key(key)}"
+
+    async def put(self, key: str, data: bytes, content_type: str = DEFAULT_CONTENT_TYPE) -> None:
+        await self._store.put(self._key(key), data, content_type)
+
+    async def get(self, key: str) -> Optional[StoredFile]:
+        found = await self._store.get(self._key(key))
+        return None if found is None else StoredFile(key, found.data, found.content_type)
+
+    async def delete(self, key: str) -> None:
+        await self._store.delete(self._key(key))
+
+
 def get_file_store(request: HTTPConnection) -> FileStore:
     """
     Select the file store for the current runtime.
@@ -155,18 +187,24 @@ def get_file_store(request: HTTPConnection) -> FileStore:
     - r2_binding: the Worker's R2 bucket binding named by `FILE_STORE_BINDING` (default FILES)
 
     If FILE_STORE_MODE is omitted and the binding exists, r2_binding is used.
+
+    `FILE_STORE_PREFIX` (e.g. `e-cards`) keeps the app to that folder of the store
+    (PrefixedFileStore), for a bucket shared by several apps. Unset, keys are used as they are.
     """
     env = request.scope.get("env")
     binding = get_config(request, "FILE_STORE_BINDING", "FILES") or "FILES"
     has_binding = env is not None and hasattr(env, binding)
     mode = get_config(request, "FILE_STORE_MODE", "r2_binding" if has_binding else "local")
 
+    store: FileStore
     if mode == "local":
-        return LocalFileStore(get_config(request, "FILES_DIR", "./files") or "./files")
-
-    if mode == "r2_binding":
+        store = LocalFileStore(get_config(request, "FILES_DIR", "./files") or "./files")
+    elif mode == "r2_binding":
         if not has_binding:
             raise RuntimeError(f"FILE_STORE_MODE='r2_binding' requires a Cloudflare R2 env.{binding} binding")
-        return R2BindingFileStore(getattr(env, binding))
+        store = R2BindingFileStore(getattr(env, binding))
+    else:
+        raise RuntimeError(f"unknown FILE_STORE_MODE: {mode!r}")
 
-    raise RuntimeError(f"unknown FILE_STORE_MODE: {mode!r}")
+    prefix = (get_config(request, "FILE_STORE_PREFIX", "") or "").strip("/")
+    return PrefixedFileStore(store, prefix) if prefix else store
